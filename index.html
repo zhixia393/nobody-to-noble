@@ -7,14 +7,16 @@
 <meta name="claude:search" content="Nobody to Noble is a playable top-down pixel-art life sim prototype. You start as a penniless villager, work odd jobs like hauling crates, fishing and mucking stables to earn coins and skills, rent a room at the inn and climb from Peasant to Freeman. It looks like a cozy retro farming and village game with a day and night cycle.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--ink:#f6ecd2;--panel:#2a1d14ee;--edge:#e0b25a;--gold:#ffd45c;--red:#e5604d;--green:#8fd16a}
+:root{color-scheme:dark;--ink:#fff8e8;--panel:#1c130cf7;--edge:#e0b25a;--gold:#ffd45c;--red:#e5604d;--green:#8fd16a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body.touch #goal{left:auto;right:.6em;top:5.8em;bottom:auto;font-size:.75em}
-html,body{margin:0;height:100%;background:#120c08;color:var(--ink);font-family:"Pixelify Sans",ui-monospace,monospace;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-#wrap{position:absolute;inset:0;margin:auto;width:min(100vw,calc(100vh*16/9));height:min(100vh,calc(100vw*9/16));container-type:inline-size;font-size:clamp(11px,1.75cqw,20px)}
+html,body{margin:0;height:100%;background:#120c08;color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{position:absolute;inset:0;margin:auto;width:min(100vw,calc(100vh*16/9));height:min(100vh,calc(100vw*9/16));container-type:inline-size;font-size:clamp(14px,1.9cqw,22px)}
+.px,#hud .nm,#clock b,#dlg h2,#title h1,#banner,#goal h3{font-family:"Pixelify Sans",ui-monospace,monospace}
+.box{line-height:1.35;text-shadow:0 1px 0 #000a}
 canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .box{background:var(--panel);border:.18em solid var(--edge);border-radius:.3em;box-shadow:0 .25em 0 #0008;padding:.45em .7em}
 #hud{position:absolute;left:.6em;top:.6em;display:flex;flex-direction:column;gap:.25em;min-width:13em;pointer-events:none}
@@ -23,8 +25,8 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 #hud .row{display:flex;justify-content:space-between;gap:.6em}
 #clock{position:absolute;right:.6em;top:.6em;text-align:right;pointer-events:none}
 #clock b{font-size:1.4em;display:block}
-#goal{position:absolute;left:.6em;bottom:.6em;max-width:17em;pointer-events:none;font-size:.85em}
-#goal h3{margin:0 0 .2em;font-size:1.05em;color:var(--gold)}#goal div.ok{color:var(--green)}#goal div.ok::before{content:"✔ "}#goal div.no::before{content:"○ "}
+#goal{position:absolute;left:.6em;bottom:.6em;max-width:18em;pointer-events:none;font-size:.8em}
+#goal h3{margin:0 0 .2em;font-size:1.05em;color:var(--gold)}#goal div.ok{color:#a8e88a}#goal div.ok::before{content:"✔ "}#goal div.no::before{content:"○ "}
 #prompt{position:absolute;left:50%;bottom:.8em;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
 #prompt kbd{background:var(--edge);color:#2a1d14;border-radius:.2em;padding:0 .3em;font-family:inherit;font-weight:700}
 #toasts{position:absolute;left:50%;top:.6em;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.3em;pointer-events:none}
@@ -32,12 +34,12 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 @keyframes tin{0%{opacity:0;transform:translateY(-.5em)}8%,80%{opacity:1;transform:none}100%{opacity:0}}
 #dlg{position:absolute;inset:0;display:grid;place-items:center;background:#0006}
 #dlg[hidden],#title[hidden],#touch[hidden]{display:none}
-#dlg .box{width:min(34em,92%);max-height:90%;overflow:auto}
+#dlg .box{width:min(36em,94%);max-height:92%;overflow:auto;padding:.7em 1em}
 #dlg h2{margin:0 0 .3em;color:var(--gold);font-size:1.3em}
-#dlg p{margin:.3em 0 .6em;line-height:1.35;white-space:pre-line}
+#dlg p{margin:.3em 0 .7em;line-height:1.5;white-space:pre-line;font-size:1.05em}
 #dlg .opts{display:flex;flex-direction:column;gap:.3em}
-button{font:inherit;color:var(--ink);background:#4a3322;border:.14em solid #7a5634;border-radius:.25em;padding:.35em .6em;text-align:left;cursor:pointer;min-height:2.2em}
-button.sel{border-color:var(--gold);background:#5e4029}button:disabled{opacity:.45;cursor:default}
+button{font:inherit;color:var(--ink);background:#3e2a1b;border:.14em solid #7a5634;border-radius:.25em;padding:.35em .6em;text-align:left;cursor:pointer;min-height:2.2em}
+button.sel{border-color:var(--gold);background:#6a4a2e}button:disabled{opacity:.6;color:#c8b89a;cursor:default}
 button:focus-visible{outline:.15em solid var(--gold)}
 .sk{display:grid;grid-template-columns:7em 3em 1fr;gap:.4em;align-items:center;margin:.25em 0}
 #title{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#0000,#000a)}
@@ -1198,8 +1200,8 @@ function render(){
   overlays(ox,oy);
 }
 function overlays(ox,oy){
-  ctx.font='600 8px "Pixelify Sans",monospace';ctx.textAlign='center';
-  for(const f of floaters){const a=1-f.t/1.4;ctx.fillStyle=`rgba(0,0,0,${a*.7})`;ctx.fillText(f.text,Math.round(f.x-ox)+1,Math.round(f.y-oy-f.t*14)+1);ctx.globalAlpha=a;ctx.fillStyle=f.col;ctx.fillText(f.text,Math.round(f.x-ox),Math.round(f.y-oy-f.t*14));ctx.globalAlpha=1}
+  ctx.font='700 10px "Pixelify Sans",monospace';ctx.textAlign='center';
+  for(const f of floaters){const a=Math.min(1,(1.4-f.t)*2.5),X=Math.round(f.x-ox),Y=Math.round(f.y-oy-f.t*14);ctx.globalAlpha=a;ctx.fillStyle='#1a1008';for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[1,1],[-1,1],[1,-1],[-1,-1]])ctx.fillText(f.text,X+dx,Y+dy);ctx.fillStyle=f.col;ctx.fillText(f.text,X,Y);ctx.globalAlpha=1}
   if(fishing&&fishing.state==='bite'){const X=Math.round(player.x-ox),Y=Math.round(player.y-oy)-30;px(ctx,X-3,Y-2,7,11,'#fff');px(ctx,X-2,Y-1,5,9,'#e5604d');px(ctx,X,Y,1,5,'#fff');px(ctx,X,Y+6,1,1,'#fff')}
 }
 
