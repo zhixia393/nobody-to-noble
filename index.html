@@ -116,19 +116,40 @@ const inMap = (x,y) => x>=0 && y>=0 && x<MW && y<MH;
 function fill(x,y,w,h,v){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(inMap(i,j))ground[gi(i,j)]=v}
 function setSolid(x,y,w=1,h=1){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(inMap(i,j))solid[gi(i,j)]=1}
 
+// ===================== art helpers =====================
+function shade(hex,a){const n=parseInt(hex.slice(1,7),16),r=n>>16,g=n>>8&255,b=n&255;const f=v=>clamp(Math.round(a<0?v*(1+a):v+(255-v)*a),0,255);return '#'+((1<<24)|(f(r)<<16)|(f(g)<<8)|f(b)).toString(16).slice(1)}
+function outlineCanvas(c,col=[0x24,0x16,0x0f]){const g=c.getContext('2d'),w=c.width,h=c.height,d=g.getImageData(0,0,w,h),s=d.data,o=new Uint8ClampedArray(s);const op=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&s[(y*w+x)*4+3]>160;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(s[i+3]>160)continue;if(op(x-1,y)||op(x+1,y)||op(x,y-1)||op(x,y+1)){o[i]=col[0];o[i+1]=col[1];o[i+2]=col[2];o[i+3]=255}}
+  d.data.set(o);g.putImageData(d,0,0);return c}
+const spriteCache=new Map();
+function cached(key,w,h,fn,outline=true){let c=spriteCache.get(key);if(!c){c=mk(w,h,fn);if(outline)outlineCanvas(c);spriteCache.set(key,c)}return c}
+function blob(g,cx,cy,rx,ry,cols,seed,light=1){const r=rng(seed);for(let y=Math.floor(cy-ry);y<=cy+ry;y++)for(let x=Math.floor(cx-rx);x<=cx+rx;x++){const dx=(x-cx)/rx,dy=(y-cy)/ry,d=dx*dx+dy*dy;if(d<=1){let l=2.2-(dx+dy)*1.3*light+(r()-.5)*.8;if(d>.75)l-=.8;px(g,x,y,1,1,cols[clamp(Math.round(l),0,cols.length-1)])}}}
+
 const TILE = {};
 function speckle(g,base,cols,n,seed){const r=rng(seed);px(g,0,0,16,16,base);for(let i=0;i<n;i++)px(g,Math.floor(r()*16),Math.floor(r()*16),1,1,cols[Math.floor(r()*cols.length)])}
-TILE.grass = [0,1,2].map(v=>mk(16,16,g=>{speckle(g,'#5b9b3d',['#6db24b','#4c8833','#67a845'],22,v+3);const r=rng(v+90);for(let i=0;i<3;i++){const x=Math.floor(r()*13),y=Math.floor(r()*13)+2;px(g,x,y,1,2,'#78bf55');px(g,x+2,y,1,2,'#78bf55');px(g,x+1,y+1,1,1,'#4c8833')}}));
+TILE.grass = [0,1,2,3].map(v=>mk(16,16,g=>{px(g,0,0,16,16,'#5b9b3d');const r=rng(v*13+3);
+  for(let i=0;i<46;i++){const x=r()*16|0,y=r()*16|0;px(g,x,y,1,1,['#68aa46','#50903a','#62a243','#4c8833'][r()*4|0])}
+  for(let i=0;i<4;i++){const x=1+(r()*12|0),y=3+(r()*11|0);px(g,x,y,1,2,'#467f2e');px(g,x+1,y-1,1,3,'#76bd52');px(g,x+2,y,1,2,'#467f2e');px(g,x+1,y-1,1,1,'#9ad672')}
+  if(v===3){px(g,6,10,3,2,'#8c8880');px(g,6,10,2,1,'#b8b3aa');px(g,9,11,1,1,'#5c5852')}
+  if(v===2){px(g,11,5,1,1,'#f6f0d0');px(g,12,6,1,1,'#f6f0d0');px(g,11,6,1,1,'#e8d050')}}));
 TILE.flower = [0,1].map(v=>mk(16,16,g=>{g.drawImage(TILE.grass[v],0,0);const r=rng(v+40);const cs=['#f4e04d','#ef7d8f','#ffffff','#b99cf2'];for(let i=0;i<3;i++){const x=1+Math.floor(r()*13),y=1+Math.floor(r()*13),c=cs[Math.floor(r()*4)];px(g,x,y,2,2,c);px(g,x,y+2,1,1,'#3d7a2a')}}));
 TILE.path = [0,1].map(v=>mk(16,16,g=>{speckle(g,'#c9a56b',['#b48e56','#d9bb84','#a98451'],26,v+11);const r=rng(v+77);for(let i=0;i<2;i++){const x=Math.floor(r()*13),y=Math.floor(r()*13);px(g,x,y,3,2,'#9c8467');px(g,x,y,3,1,'#b9a184')}}));
 TILE.sand = mk(16,16,g=>speckle(g,'#e2cc92',['#cfb57a','#efdcab'],20,5));
 TILE.plank = mk(16,16,g=>{px(g,0,0,16,16,'#9a6a3c');for(let y=0;y<16;y+=4){px(g,0,y+3,16,1,'#6e4626');px(g,0,y,16,1,'#ad7c4a')}px(g,5,0,1,4,'#6e4626');px(g,11,4,1,4,'#6e4626');px(g,3,8,1,4,'#6e4626');px(g,13,12,1,4,'#6e4626');px(g,2,1,1,1,'#3e2814');px(g,9,9,1,1,'#3e2814')});
 TILE.water = mk(16,16,g=>speckle(g,'#2f6ba6',['#2a5f96','#3576b3'],18,9));
-const TREE = [0,1].map(v=>mk(24,32,g=>{
-  px(g,10,21,4,10,'#6b4426');px(g,10,21,1,10,'#7f5532');px(g,9,30,6,1,'#4f311a');
-  const r=rng(v*7+1), cols=['#24582a','#2f6e2f','#3f8a3a','#57a54a','#79c25e'];
-  for(let y=0;y<24;y++)for(let x=0;x<24;x++){const dx=(x-12)/11.5,dy=(y-11.5)/(v?10.5:11),d=dx*dx+dy*dy;if(d<1){let l=2-(dx+dy)*1.6+(r()-.5)*.9;if(d>.8)l-=1;px(g,x,y,1,1,cols[clamp(Math.round(l),0,4)])}}
-}));
+const TREE = [0,1,2].map(v=>{const c=mk(28,38,g=>{
+  if(v<2){
+    px(g,12,24,5,12,'#6b4426');px(g,12,24,2,12,'#7f5532');px(g,15,24,2,12,'#56351d');px(g,13,28,1,3,'#4a2e18');px(g,14,32,1,2,'#4a2e18');
+    px(g,10,35,3,2,'#56351d');px(g,16,35,3,2,'#56351d');
+    const cols=['#1f4f26','#2a6630','#377d38','#4f9a45','#6db557','#8fcf6a'];
+    blob(g,14,13,12,10,cols,v*7+1);blob(g,8,15,7,7,cols,v*7+2);blob(g,20,15,7,7,cols,v*7+3);blob(g,14,8,8,6,cols,v*7+4);
+    const r=rng(v+50);for(let i=0;i<10;i++){const x=5+(r()*18|0),y=4+(r()*14|0);px(g,x,y,2,1,'#a5dc7c')}
+    if(v===1)for(const [x,y] of [[8,12],[19,10],[14,18],[22,16],[11,6]]){px(g,x,y,2,2,'#d8403a');px(g,x,y,1,1,'#ff8a70')}
+  } else {
+    px(g,13,28,3,8,'#6b4426');px(g,13,28,1,8,'#7f5532');
+    const cols=['#173f2c','#1f5236','#2a6842','#3b8352','#57a066'];
+    for(const [cy,hw,hh] of [[24,11,8],[17,9,8],[10,7,7],[4,4,5]]){for(let y=0;y<hh;y++){const w=Math.round(hw*(y+1)/hh);for(let x=-w;x<=w;x++){const l=2-(x/w)*1.4+(y===hh-1?-1:0)+((x*7+y*3)%5===0?1:0);px(g,14+x,cy-hh+y+3,1,1,cols[clamp(Math.round(l),0,4)])}}}
+  }});outlineCanvas(c,[0x16,0x2a,0x16]);return c});
 
 // ===================== world layout =====================
 fill(0,0,MW,MH,GR);
@@ -141,10 +162,10 @@ fill(31,9,1,1,PA); fill(15,16,4,1,PA);
 fill(23,21,12,4,PL); fill(30,25,2,4,PL); // dock + pier
 
 const buildings = [
-  {id:'inn', name:'The Tipsy Heron (inn)', x:15,y:3,w:9,h:6, door:[19,8], roof:'#a8432f', wall:'#e7d3ad', icon:'mug'},
-  {id:'hall', name:"Reeve's Hall", x:28,y:3,w:7,h:6, door:[31,8], roof:'#3f5f9a', wall:'#d9d2c2', icon:'seal'},
+  {id:'inn', name:'The Tipsy Heron (inn)', x:15,y:3,w:9,h:6, door:[19,8], roof:'#a8432f', wall:'#e7d3ad', icon:'mug', chimney:1, shut:'#2f6b4a', flowers:1},
+  {id:'hall', name:"Reeve's Hall", x:28,y:3,w:7,h:6, door:[31,8], roof:'#3f5f9a', wall:'#d9d2c2', icon:'seal', shut:'#7a2f2f', flowers:1},
   {id:'ware', name:'Warehouse', x:4,y:16,w:7,h:5, door:[7,20], roof:'#6b5a4a', wall:'#b99a73', icon:'crate'},
-  {id:'shack', name:'Your lean-to', x:14,y:13,w:4,h:3, door:[15,15], roof:'#c7a24f', wall:'#a98a62', thatch:true},
+  {id:'shack', name:'Your lean-to', x:14,y:13,w:4,h:3, door:[15,15], roof:'#c7a24f', wall:'#a98a62', thatch:true, chimney:1},
   {id:'stable', name:'Stable', x:3,y:4,w:5,h:3, roof:'#8a4a2a', wall:'#b98c5c', open:true},
 ];
 for(const b of buildings) setSolid(b.x,b.y,b.w,b.h);
@@ -171,11 +192,11 @@ for(const b of buildings) for(let j=b.y-1;j<=b.y+b.h+1;j++) for(let i=b.x-1;i<=b
 for(let y=2;y<=14;y++) for(let x=1;x<=13;x++) reserved[gi(x,y)]=1;
 for(const p of props) for(let j=p.y-1;j<=p.y+1;j++) for(let i=p.x-1;i<=p.x+1;i++) if(inMap(i,j)) reserved[gi(i,j)]=1;
 function canTree(x,y){const i=gi(x,y);if(ground[i]!==GR||solid[i]||reserved[i])return false;for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){if(!inMap(x+k,y+j))continue;const n=ground[gi(x+k,y+j)];if(n===PA||n===PL)return false}return true}
-function addTree(x,y){trees.push({x,y,v:(x*7+y*3)%2});solid[gi(x,y)]=1}
+function addTree(x,y){const hh=(x*7+y*3);trees.push({x,y,v:hh%5===0?2:hh%2});solid[gi(x,y)]=1}
 for(let x=0;x<MW;x++){if(canTree(x,0))addTree(x,0);if(x%2===0&&canTree(x,1))addTree(x,1)}
 for(let y=2;y<23;y++){if(canTree(0,y))addTree(0,y);if(canTree(MW-1,y))addTree(MW-1,y);if(y%3===0&&canTree(MW-2,y))addTree(MW-2,y)}
 for(let n=0;n<60;n++){const x=1+Math.floor(R()*(MW-2)),y=1+Math.floor(R()*22);if(canTree(x,y)&&R()<.55)addTree(x,y)}
-for(let i=0;i<MW*MH;i++){variant[i]=Math.floor(R()*3);if(ground[i]===GR&&!solid[i]&&R()<.08)ground[i]=FLW}
+for(let i=0;i<MW*MH;i++){variant[i]=Math.floor(R()*4);if(ground[i]===GR&&!solid[i]&&R()<.08)ground[i]=FLW}
 
 // ===================== people =====================
 const SKIN=['#f1c9a0','#d9a77c','#a8714a','#7a4e2e'], HAIR=['#2b1c12','#6b3d1f','#c58b3c','#e2c26f','#8a2f1c','#3a3a3a'];
@@ -193,38 +214,52 @@ const walkers = [
     lines:['A Freeman can join a guild. A peasant can only watch.','Bram pays fair. His back pays the rest.','Mae once caught a golden carp. Or so she says.']},
 ];
 
+function personBody(g,dir,step,c,carry){
+  const X=3,Y=4,sk=c.skin,skD=shade(sk,-.18),hr=c.hair,hrL=shade(hr,.28),sh=c.shirt,shD=shade(sh,-.28),shL=shade(sh,.2),pa=c.pants,paD=shade(pa,-.32),shoe='#3a2618',eye='#1a1410';
+  const l1=step===1?1:0,l2=step===2?1:0;
+  if(dir<2){px(g,X+3,Y+12,2,3-l1,pa);px(g,X+4,Y+12,1,3-l1,paD);px(g,X+3,Y+15-l1,2,1,shoe);px(g,X+7,Y+12,2,3-l2,pa);px(g,X+8,Y+12,1,3-l2,paD);px(g,X+7,Y+15-l2,2,1,shoe)}
+  else{px(g,X+4,Y+12,2,3-l2,paD);px(g,X+4,Y+15-l2,2,1,shoe);px(g,X+6,Y+12,2,3-l1,pa);px(g,X+6,Y+15-l1,2,1,shoe)}
+  if(dir<2){
+    px(g,X+2,Y+7,8,5,sh);px(g,X+9,Y+7,1,5,shD);px(g,X+3,Y+7,3,1,shL);px(g,X+2,Y+10,8,1,shD);
+    px(g,X+2,Y+11,8,1,'#4a3020');if(dir===0){px(g,X+5,Y+11,2,1,'#e0b25a');px(g,X+5,Y+7,2,1,sk);px(g,X+5,Y+8,2,1,shD)}
+    if(carry){px(g,X+1,Y+4,1,4,sh);px(g,X+10,Y+4,1,4,shD);px(g,X+1,Y+3,1,1,sk);px(g,X+10,Y+3,1,1,sk)}
+    else{const s1=step===1?1:0,s2=step===2?1:0;px(g,X+1,Y+7+s2,1,4,sh);px(g,X+1,Y+10+s2,1,1,shD);px(g,X+1,Y+11+s2,1,1,sk);px(g,X+10,Y+7+s1,1,4,shD);px(g,X+10,Y+11+s1,1,1,skD)}
+  } else {
+    px(g,X+3,Y+7,6,5,sh);px(g,dir===2?X+8:X+3,Y+7,1,5,shD);px(g,X+4,Y+7,3,1,shL);px(g,X+3,Y+11,6,1,'#4a3020');
+    if(carry){px(g,X+5,Y+4,2,4,shD);px(g,X+5,Y+3,2,1,sk)}
+    else{const sw=step===1?-1:step===2?1:0,ax=(dir===2?X+5:X+6)+sw;px(g,ax,Y+8,1,3,shD);px(g,ax,Y+11,1,1,sk)}
+  }
+  px(g,X+3,Y+1,6,6,sk);
+  if(dir===0){px(g,X+8,Y+2,1,5,skD);px(g,X+3,Y,6,2,hr);px(g,X+2,Y+1,1,4,hr);px(g,X+9,Y+1,1,4,hr);px(g,X+3,Y+2,2,1,hr);px(g,X+7,Y+2,2,1,hr);px(g,X+4,Y,2,1,hrL);
+    px(g,X+4,Y+4,1,2,eye);px(g,X+7,Y+4,1,2,eye);px(g,X+3,Y+5,1,1,shade(sk,-.08));px(g,X+5,Y+6,2,1,skD);
+    if(c.beard){px(g,X+3,Y+5,6,2,hr);px(g,X+4,Y+7,4,1,hr);px(g,X+5,Y+6,2,1,shade(hr,-.3))}}
+  else if(dir===1){px(g,X+2,Y,8,6,hr);px(g,X+4,Y,3,1,hrL);px(g,X+3,Y+2,1,2,hrL);px(g,X+4,Y+6,4,1,skD)}
+  else if(dir===2){px(g,X+3,Y,6,2,hr);px(g,X+6,Y+1,4,4,hr);px(g,X+9,Y+2,1,3,hr);px(g,X+4,Y,2,1,hrL);px(g,X+2,Y+4,1,1,sk);px(g,X+4,Y+4,1,2,eye);px(g,X+3,Y+6,2,1,skD);if(c.beard)px(g,X+3,Y+5,4,2,hr)}
+  else{px(g,X+3,Y,6,2,hr);px(g,X+2,Y+1,4,4,hr);px(g,X+2,Y+2,1,3,hr);px(g,X+6,Y,2,1,hrL);px(g,X+9,Y+4,1,1,sk);px(g,X+7,Y+4,1,2,eye);px(g,X+7,Y+6,2,1,skD);if(c.beard)px(g,X+5,Y+5,4,2,hr)}
+  if(c.hat){const hd=shade(c.hat,-.3);px(g,X+1,Y+1,10,1,hd);px(g,X+2,Y-1,8,2,c.hat);px(g,X+2,Y,8,1,hd);px(g,X+3,Y-1,3,1,shade(c.hat,.25))}
+}
+const lookKey=c=>c._k||(c._k=[c.skin,c.hair,c.shirt,c.pants,c.hat,c.beard].join());
 function drawPerson(g,x,y,dir,step,c,carry){
-  const X=Math.round(x)-6, Y=Math.round(y)-17;
-  px(g,X+2,Y+15,8,2,'rgba(0,0,0,.28)');
-  const shoe='#2a1d14';
-  const l1=step===1?1:0, l2=step===2?1:0;
-  if(dir<2){px(g,X+3,Y+12,2,4-l1,c.pants);px(g,X+3,Y+15-l1,2,1,shoe);px(g,X+7,Y+12,2,4-l2,c.pants);px(g,X+7,Y+15-l2,2,1,shoe)}
-  else{px(g,X+4,Y+12,2,4-l1,c.pants);px(g,X+4,Y+15-l1,2,1,shoe);px(g,X+6,Y+12,2,4-l2,c.pants);px(g,X+6,Y+15-l2,2,1,shoe)}
-  const bw=dir<2?8:6, bx=dir<2?X+2:X+3;
-  px(g,bx,Y+7,bw,5,c.shirt);px(g,bx,Y+11,bw,1,'#00000055');px(g,bx,Y+7,bw,1,'#ffffff22');
-  if(carry){px(g,X+1,Y+4,1,5,c.shirt);px(g,X+10,Y+4,1,5,c.shirt);px(g,X+1,Y+3,1,1,c.skin);px(g,X+10,Y+3,1,1,c.skin)}
-  else if(dir<2){px(g,X+1,Y+8,1,3,c.shirt);px(g,X+10,Y+8,1,3,c.shirt);px(g,X+1,Y+11,1,1,c.skin);px(g,X+10,Y+11,1,1,c.skin)}
-  else{const ax=dir===2?X+5:X+6,sw=step?(step===1?-1:1):0;px(g,ax+sw,Y+8,1,3,c.shirt);px(g,ax+sw,Y+11,1,1,c.skin)}
-  px(g,X+3,Y+1,6,6,c.skin);
-  if(dir===0){px(g,X+3,Y,6,2,c.hair);px(g,X+2,Y+1,1,3,c.hair);px(g,X+9,Y+1,1,3,c.hair);px(g,X+4,Y+4,1,1,'#1a1410');px(g,X+7,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+3,Y+5,6,2,c.hair)}
-  else if(dir===1){px(g,X+2,Y,8,6,c.hair)}
-  else if(dir===2){px(g,X+3,Y,6,2,c.hair);px(g,X+6,Y+1,4,4,c.hair);px(g,X+4,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+3,Y+5,4,2,c.hair)}
-  else{px(g,X+3,Y,6,2,c.hair);px(g,X+2,Y+1,4,4,c.hair);px(g,X+7,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+5,Y+5,4,2,c.hair)}
-  if(c.hat){px(g,X+2,Y-1,8,2,c.hat);px(g,X+1,Y+1,10,1,c.hat)}
-  if(carry==='log'){px(g,X-2,Y-4,16,5,'#7a4a28');px(g,X-2,Y-4,16,1,'#9a6a3c');px(g,X-2,Y-4,2,5,'#d8b07a');px(g,X+12,Y-4,2,5,'#d8b07a');px(g,X-1,Y-3,1,1,'#9a6a3c')}
-  else if(carry) drawCrate(g,X-1,Y-11,14);
+  const X=Math.round(x),Y=Math.round(y);
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(X-4,Y-1,9,2);g.fillRect(X-3,Y,7,1);
+  g.drawImage(cached('p'+lookKey(c)+dir+step+(carry?1:0),18,24,cg=>personBody(cg,dir,step,c,carry)),X-9,Y-20);
+  if(carry==='log'){px(g,X-8,Y-21,16,5,'#7a4a28');px(g,X-8,Y-21,16,1,'#9a6a3c');px(g,X-8,Y-21,2,5,'#d8b07a');px(g,X+6,Y-21,2,5,'#d8b07a');px(g,X-8,Y-17,16,1,'#4a2e18')}
+  else if(carry)drawCrate(g,X-7,Y-28,14);
 }
 function drawCrate(g,x,y,s=16){px(g,x,y,s,s,'#a4723f');px(g,x,y,s,1,'#c08a52');px(g,x,y+s-1,s,1,'#5e3c1e');px(g,x,y,1,s,'#5e3c1e');px(g,x+s-1,y,1,s,'#5e3c1e');px(g,x+1,y+Math.floor(s/2),s-2,1,'#6e4626');for(let i=2;i<s-2;i++)px(g,x+i,y+i,1,1,'#7a4f28')}
+function horseBody(g,f,st,b,m){
+  const X=3,Y=3,bd=shade(b,-.25),bl=shade(b,.18),hoof='#2a1d14';
+  px(g,X+3,Y+7,2,5-st,bd);px(g,X+5,Y+7,2,5,b);px(g,X+11,Y+7,2,5,b);px(g,X+13,Y+7,2,5-st,bd);
+  for(const [lx,l] of [[3,st],[5,0],[11,0],[13,st]])px(g,X+lx,Y+11-l,2,1,hoof);
+  px(g,X+2,Y+3,14,5,b);px(g,X+3,Y+3,11,1,bl);px(g,X+2,Y+7,14,1,bd);px(g,X+5,Y+6,8,1,bd);
+  if(f>0){px(g,X+14,Y,3,5,b);px(g,X+16,Y+2,2,3,b);px(g,X+17,Y+3,1,2,bd);px(g,X+13,Y-1,2,6,m);px(g,X+14,Y-1,1,1,shade(m,.3));px(g,X+16,Y+1,1,1,'#1a1410');px(g,X+1,Y+3,1,5,m);px(g,X,Y+5,1,4,m)}
+  else{px(g,X,Y,3,5,b);px(g,X-2,Y+2,2,3,b);px(g,X-2,Y+3,1,2,bd);px(g,X+2,Y-1,2,6,m);px(g,X+3,Y-1,1,1,shade(m,.3));px(g,X,Y+1,1,1,'#1a1410');px(g,X+16,Y+3,1,5,m);px(g,X+17,Y+5,1,4,m)}
+}
 function drawHorse(g,h){
-  const X=Math.round(h.x)-8,Y=Math.round(h.y)-12, f=h.dir, b=h.col, d='#00000040', m=h.mane;
-  const st=h.moving?Math.floor(h.anim*6)%2:0;
-  px(g,X+2,Y+11,13,2,'rgba(0,0,0,.25)');
-  px(g,X+3,Y+7,1,5-st,b);px(g,X+5,Y+7,1,5,b);px(g,X+11,Y+7,1,5,b);px(g,X+13,Y+7,1,5-st,b);
-  px(g,X+3,Y+11-st,1,1,'#2a1d14');px(g,X+13,Y+11-st,1,1,'#2a1d14');
-  px(g,X+2,Y+3,13,5,b);px(g,X+2,Y+6,13,2,d);
-  if(f>0){px(g,X+13,Y,3,5,b);px(g,X+15,Y+2,2,3,b);px(g,X+12,Y-1,2,5,m);px(g,X+15,Y+1,1,1,'#1a1410');px(g,X+1,Y+3,1,5,m)}
-  else{px(g,X,Y,3,5,b);px(g,X-1,Y+2,2,3,b);px(g,X+2,Y-1,2,5,m);px(g,X,Y+1,1,1,'#1a1410');px(g,X+15,Y+3,1,5,m)}
-  if(h.groomed===state?.day){px(g,X+5,Y+3,3,1,'#ffffff55')}
+  const st=h.moving?Math.floor(h.anim*6)%2:0,X=Math.round(h.x),Y=Math.round(h.y);
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(X-7,Y-1,15,2);
+  g.drawImage(cached('h'+h.col+h.dir+st,24,18,cg=>horseBody(cg,h.dir,st,h.col,h.mane)),X-11,Y-15);
+  if(h.groomed===state?.day&&Math.floor(now*3+h.x)%3===0){px(g,X-3,Y-11,1,1,'#fff');px(g,X+4,Y-9,1,1,'#fff')}
 }
 
 // ===================== game state =====================
@@ -420,13 +455,13 @@ const FISH=[{n:'Minnow',c:1,w:L=>50},{n:'Perch',c:3,w:L=>28+3*L},{n:'Silver trou
 function castLine(){
   if(!holds('fish')){notHired('mae','fish','Old Mae taps her rod on the pier. "This is my fishing spot, dearie. I only share it with my helpers."');return}
   if(!useEnergy(5))return;
-  fishing={state:'wait',t:0,wait:rand(1.5,5),bx:player.x+DV[player.dir][0]*22,by:player.y-2+DV[player.dir][1]*22};
+  fishing={state:'wait',t:0,wait:state.weather==='rain'?rand(1,2.8):rand(1.5,5),bx:player.x+DV[player.dir][0]*22,by:player.y-2+DV[player.dir][1]*22};
   sfx.splash();
 }
 function fishAct(){
   if(fishing.state==='wait'){toast('Too early! The line comes up empty.');fishing=null;addXp('fish',1);return}
   if(fishing.state==='bite'){
-    const Lv=L('fish')+(tier('fish')>=2?3:0);let tot=0;for(const f of FISH)tot+=f.w(Lv);let r=Math.random()*tot,got=FISH[0];for(const f of FISH){r-=f.w(Lv);if(r<0){got=f;break}}
+    const Lv=L('fish')+(tier('fish')>=2?3:0)+(state.weather==='rain'?2:0);let tot=0;for(const f of FISH)tot+=f.w(Lv);let r=Math.random()*tot,got=FISH[0];for(const f of FISH){r-=f.w(Lv);if(r<0){got=f;break}}
     fishing=null;state.stats.fish++;jobDone('fish');
     const pay=mult('fish',got.c);
     toast(`Caught a ${got.n}! Mae buys it for ${pay}c.`,got.c>=15?'#ffd45c':null);
@@ -532,6 +567,7 @@ function talk(id){
   const P=PEOPLE[id],r=rel(id),h=hearts(id),opts=[];
   opts.push({label:r.chat===state.day?'Chat (you already talked today)':'Chat',fn:()=>chat(id)});
   opts.push({label:r.gift===state.day?'Give a gift (already gave one today)':`Give a gift${invCount()?'':' (you have nothing to give)'}`,disabled:!invCount()||r.gift===state.day,fn:()=>giftMenu(id)});
+  requestOption(id,opts);
   if(P.job)jobOptions(id,opts);
   if(id==='greta')opts.push({label:'Rooms, food and goods',fn:innMenu});
   if(id==='hollis')opts.push({label:'Ask about becoming a Freeman',fn:hallMenu});
@@ -565,7 +601,6 @@ function goodsMenu(){
   dialog('Goods to carry','Things to give as gifts. Greta keeps a shelf of them behind the counter.',opts);
 }
 function well(){if(state.wellDay===state.day){toast('The water is cold and clear, but you are not thirsty.');return}state.wellDay=state.day;state.energy=Math.min(state.maxE,state.energy+10);float('+10 energy','#8fd16a');sfx.ui()}
-function board(){dialog('Notice board','By order of the Reeve:\n\nAny Peasant of this village may swear the Freeman\'s oath and pay the fee, provided they\n• keep a rented room (a fixed address),\n• hold a reputation of 25 or better,\n• have mastered one trade skill to level 3,\n• and pay 40 coins to the Reeve.\n\nFreemen may own property, join guilds and bear witness. Peasants may not.')}
 function innMenu(){
   const r=state.room;
   dialog('The Tipsy Heron',`Greta wipes a mug. "${r>0?`Your room's paid for ${r} more night${r>1?'s':''}.`:'Rooms are 8 coins a week. Cleaner than straw, I promise.'}"\n\nYou have ${state.coins}c and ${Math.round(state.energy)}/${state.maxE} energy.`,[
@@ -601,16 +636,16 @@ function rankUp(){
 }
 function sleep(hid,passedOut){
   if(hid==='room'&&state.room<=0)hid='shack';
-  state.day++;state.time=6*60;player.carry=false;fishing=null;player.busy=null;placing=null;
+  state.day++;state.time=6*60;rollWeather();rollRequests();player.carry=false;fishing=null;player.busy=null;placing=null;
   const hadRoom=state.room>0;
   if(state.room>0)state.room--;
   const q=bedQuality(hid),cf=Math.min(25,comfort(hid));
   if(passedOut){const lost=Math.floor(state.coins*.2);state.coins-=lost;state.rep-=3;state.energy=Math.round(state.maxE*.4);
     enterScene('shack');
-    dialog('You passed out',`You collapsed at 2 am. Someone dragged you to your lean-to${lost?`, and someone else lightened your purse by ${lost}c`:''}.\n\nReputation -3. Energy 40%.\n\nDay ${state.day} begins.`);}
+    dialog('You passed out',`You collapsed at 2 am. Someone dragged you to your lean-to${lost?`, and someone else lightened your purse by ${lost}c`:''}.\n\nReputation -3. Energy 40%.\n\nDay ${state.day} begins. ${WEATHER[state.weather].line}`);}
   else{state.energy=Math.min(state.maxE,Math.max(state.energy,Math.round(state.maxE*q))+cf);
     enterScene(hid);
-    dialog(`Day ${state.day}`,`${q>=1?'You wake rested in a real bed.':q>=.8?'You wake warm under a wool blanket.':q>=.6?'You wake with straw in your hair.':'You wake stiff from sleeping on the floor.'}${cf?` Your cozy home gives +${cf} energy.`:''} Energy ${Math.round(state.energy)}/${state.maxE}.${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out. Your things in it are kept safe for when you rent again.':''}`);}
+    dialog(`Day ${state.day}`,`${q>=1?'You wake rested in a real bed.':q>=.8?'You wake warm under a wool blanket.':q>=.6?'You wake with straw in your hair.':'You wake stiff from sleeping on the floor.'}${cf?` Your cozy home gives +${cf} energy.`:''} Energy ${Math.round(state.energy)}/${state.maxE}.\n${WEATHER[state.weather].line}${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out. Your things in it are kept safe for when you rent again.':''}`);}
   muck=[];for(let i=0;i<4;i++)spawnMuck();lastMuck=state.time;pickedToday=new Set();save();
 }
 function doorSpot(x,y){return{x:x*T+8,y:(y+1)*T+10}}
@@ -857,6 +892,49 @@ function renderInterior(){
   }
 }
 
+// ===================== weather, wildlife, requests =====================
+const WEATHER={clear:{n:'Clear',line:'The sky is clear.'},rain:{n:'Rain',line:'Rain patters on the roofs. Fish bite faster and better in the rain.'},fog:{n:'Fog',line:'A thick river fog hangs over the village.'}};
+function rollWeather(){const r=Math.random();state.weather=r<.6?'clear':r<.85?'rain':'fog'}
+const bugs=Array.from({length:6},()=>({x:rand(80,600),y:rand(60,360),vx:0,vy:0,t:rand(0,9),c:pick(['#fff4c8','#ffd45c','#a8d0ff','#f0a0c0'])}));
+const flies=Array.from({length:22},()=>({x:rand(30,610),y:rand(30,370),t:rand(0,20),vx:0,vy:0}));
+const drops=Array.from({length:150},()=>({x:rand(0,VW),y:rand(0,VH),s:rand(.8,1.25)}));
+const splashes=[];
+function updateAmbient(dt){
+  for(const b of [...bugs,...flies]){b.t+=dt;b.vx=clamp(b.vx+rand(-1,1)*70*dt,-22,22);b.vy=clamp(b.vy+rand(-1,1)*70*dt,-16,16);b.x=clamp(b.x+b.vx*dt,20,MW*T-20);b.y=clamp(b.y+b.vy*dt,30,23*T)}
+  if(state&&state.weather==='rain'){for(const d of drops){d.y+=260*d.s*dt;d.x-=50*dt;if(d.y>VH){d.y-=VH+8;d.x=rand(0,VW+40);if(Math.random()<.25)splashes.push({x:d.x,y:rand(0,VH),t:0})}if(d.x<-4)d.x+=VW+8}
+    for(const s of splashes)s.t+=dt;while(splashes.length&&splashes[0].t>.3)splashes.shift()}
+}
+function drawBugs(ox,oy,dark){
+  if(!state||state.weather==='rain'||dark>.25)return;
+  for(const b of bugs){const X=Math.round(b.x-ox),Y=Math.round(b.y-oy);if(X<-4||Y<-4||X>VW+4||Y>VH+4)continue;const f=Math.floor(b.t*10)%2;
+    if(f){px(ctx,X-2,Y-1,2,2,b.c);px(ctx,X+1,Y-1,2,2,b.c)}else{px(ctx,X-1,Y-2,1,2,b.c);px(ctx,X+1,Y-2,1,2,b.c)}px(ctx,X,Y-1,1,2,'#3a2a20')}
+}
+function drawWeather(ox,oy,dark){
+  if(!state)return;
+  if(dark>.3&&state.weather!=='rain'){ctx.globalCompositeOperation='lighter';for(const f of flies){const a=Math.max(0,Math.sin(f.t*1.7))*(dark-.25);if(a<=.02)continue;const X=Math.round(f.x-ox),Y=Math.round(f.y-oy);const g=ctx.createRadialGradient(X,Y,0,X,Y,6);g.addColorStop(0,`rgba(220,255,120,${a})`);g.addColorStop(1,'rgba(220,255,120,0)');ctx.fillStyle=g;ctx.fillRect(X-6,Y-6,12,12);px(ctx,X,Y,1,1,`rgba(255,255,200,${Math.min(1,a*2)})`)}ctx.globalCompositeOperation='source-over'}
+  if(state.weather==='rain'){ctx.fillStyle='rgba(30,40,70,.2)';ctx.fillRect(0,0,VW,VH);ctx.fillStyle='rgba(170,200,240,.55)';for(const d of drops){ctx.fillRect(Math.round(d.x),Math.round(d.y),1,4);ctx.fillRect(Math.round(d.x)-1,Math.round(d.y)+3,1,2)}
+    ctx.strokeStyle='rgba(190,215,245,.5)';ctx.lineWidth=1;for(const s of splashes){const r=1+s.t*10;ctx.strokeRect(Math.round(s.x-r)+.5,Math.round(s.y)+.5,Math.round(r*2),1)}}
+  if(state.weather==='fog'){ctx.fillStyle='rgba(215,222,232,.24)';ctx.fillRect(0,0,VW,VH);for(let i=0;i<4;i++){const y=((i*61+now*6)%(VH+60))-30;const g=ctx.createLinearGradient(0,y,0,y+30);g.addColorStop(0,'rgba(230,235,242,0)');g.addColorStop(.5,'rgba(230,235,242,.22)');g.addColorStop(1,'rgba(230,235,242,0)');ctx.fillStyle=g;ctx.fillRect(0,y,VW,30)}}
+}
+// requests
+const reqReward=r=>(ITEMS[r.item].p||4)*r.qty+5;
+function rollRequests(){
+  const ids=Object.keys(PEOPLE).sort(()=>Math.random()-.5),pool=['flowers','bread','ale','ribbon','cake','horseshoe','bird'];
+  state.requests=[];state.reqDay=state.day;
+  for(const id of ids.slice(0,2+(Math.random()<.4?1:0))){const P=PEOPLE[id];const opts=pool.filter(k=>!P.hate.includes(k)&&((k!=='horseshoe'&&k!=='bird')||Math.random()<.35));const item=pick(opts);state.requests.push({id,item,qty:item==='flowers'?2+(Math.random()*2|0):item==='bread'?2:1,done:false})}
+}
+function reqLine(r){return `${r.done?'✔':'•'} ${PEOPLE[r.id].name} wants ${r.qty>1?r.qty+' × ':''}${ITEMS[r.item].n.toLowerCase()}. Reward ${reqReward(r)}c and friendship.${r.done?' (done)':''}`}
+function board(){
+  const open=state.requests.filter(r=>!r.done).length;
+  dialog('Notice board',`Today's requests (${open} open). Bring the items to the person who asked, then talk to them.\n\n${state.requests.map(reqLine).join('\n')}\n\nRequests change every morning.`,[{label:"Read the Reeve's notice",fn:()=>dialog("Reeve's notice",'By order of the Reeve:\n\nAny Peasant of this village may swear the Freeman\'s oath and pay the fee, provided they\n• keep a rented room (a fixed address),\n• hold a reputation of 25 or better,\n• have mastered one trade skill to level 3,\n• and pay 40 coins to the Reeve.\n\nFreemen may hold two jobs, own property and join guilds.',[{label:'Back',fn:board}])},{label:'Close'}]);
+}
+function requestOption(id,opts){
+  for(const r of state.requests||[]){if(r.id!==id||r.done)continue;const have=state.inv[r.item]||0;
+    opts.unshift({label:`Hand over ${r.qty>1?r.qty+' ':''}${ITEMS[r.item].n.toLowerCase()} (request, you have ${have})`,disabled:have<r.qty,fn:()=>{
+      state.inv[r.item]-=r.qty;if(!state.inv[r.item])delete state.inv[r.item];r.done=true;const c=reqReward(r);state.coins+=c;sfx.coin();addFriend(id,8);addRep(1);float('+'+c+'c');save();
+      dialog(PEOPLE[id].full,`${pick(['"You remembered! Thank you, truly."','"Just what I needed. Here, take this for your trouble."','"You\'re a good sort. Don\'t let anyone tell you otherwise."'])}\n\n(+${c}c, friendship up, reputation +1)`,[{label:'Back',fn:()=>talk(id)},{label:'Goodbye'}])}});}
+}
+
 // ===================== input =====================
 const keys={up:0,down:0,left:0,right:0,act:0};
 const KMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
@@ -919,6 +997,7 @@ function blocked(x,y){
 }
 let prevHour=6;
 function update(dt){
+  updateAmbient(dt);
   // world bits that run even when paused (visuals)
   for(const f of floaters)f.t+=dt;floaters=floaters.filter(f=>f.t<1.4);
   for(const h of horses){
@@ -978,58 +1057,99 @@ function darkness(){
   if(h<6.5)return .6*(1-(h-6)/.5);
   if(h<17.5)return 0; if(h<20.5)return (h-17.5)/3*.7; return .7;
 }
+const isG=(a,b)=>inMap(a,b)&&(ground[gi(a,b)]===GR||ground[gi(a,b)]===FLW);
 function drawGroundTile(x,y,sx,sy){
   const i=gi(x,y),t=ground[i],v=variant[i];
   let img=t===PA?TILE.path[v%2]:t===WA?TILE.water:t===PL?TILE.plank:t===SA?TILE.sand:t===FLW?TILE.flower[v%2]:TILE.grass[v];
   ctx.drawImage(img,sx,sy);
-  if(t===WA){
-    const ph=(now*1.2+x*.7+y*1.3);
-    const o=Math.floor((Math.sin(ph)+1)*3);
-    px(ctx,sx+2+o,sy+4+(x%3),4,1,'#5d98cf');px(ctx,sx+9-o,sy+11-(y%2),3,1,'#4b88c2');
-    if(y>0&&ground[gi(x,y-1)]!==WA){px(ctx,sx,sy,16,2,'#9ccbe8');px(ctx,sx+((Math.floor(now*3)+x)%4)*4,sy+2,3,1,'#cfe8f5')}
+  if(t===PA||t===SA){
+    const c1='#5b9b3d',c2='#4c8833';
+    if(isG(x,y-1))for(let k=0;k<16;k++){const d=(k*7+x*3)%3;px(ctx,sx+k,sy,1,d?2:1,k%2?c1:c2)}
+    if(isG(x,y+1))for(let k=0;k<16;k++){if((k*5+x)%3)px(ctx,sx+k,sy+15,1,1,c2)}
+    if(isG(x-1,y))for(let k=0;k<16;k++){const d=(k*7+y*3)%3;px(ctx,sx,sy+k,d?2:1,1,k%2?c1:c2)}
+    if(isG(x+1,y))for(let k=0;k<16;k++){const d=(k*5+y)%3;px(ctx,sx+15-(d?1:0),sy+k,d?2:1,1,k%2?c1:c2)}
   }
-  if(t===PL&&y>0&&ground[gi(x,y+1)]===WA&&(y+1)<MH){px(ctx,sx,sy+15,16,1,'#3e2814')}
+  if(t===WA){
+    const depth=y-25;if(depth>0){ctx.fillStyle=`rgba(12,34,80,${Math.min(.4,depth*.09)})`;ctx.fillRect(sx,sy,16,16)}
+    const ph=(now*1.2+x*.7+y*1.3),o=Math.floor((Math.sin(ph)+1)*3);
+    px(ctx,sx+2+o,sy+4+(x%3),4,1,'#5d98cf');px(ctx,sx+9-o,sy+11-(y%2),3,1,'#4b88c2');
+    if(((x*31+y*17+Math.floor(now*2.5))%47)===0)px(ctx,sx+7,sy+7,1,1,'#ffffff');
+    const up=y>0?ground[gi(x,y-1)]:WA;
+    if(up===PL){px(ctx,sx+2,sy,2,7,'#4a3020');px(ctx,sx+12,sy,2,7,'#4a3020');px(ctx,sx+1,sy+7,4,1,'#8fc0e0');px(ctx,sx+11,sy+7,4,1,'#8fc0e0')}
+    else if(up!==WA){px(ctx,sx,sy,16,2,'#9ccbe8');px(ctx,sx+((Math.floor(now*3)+x)%4)*4,sy+2,3,1,'#cfe8f5')}
+    if((x*7+y*13)%23===0&&(x<27||x>34)&&depth>0){px(ctx,sx+4,sy+6,7,4,'#3f8a3a');px(ctx,sx+5,sy+5,5,6,'#3f8a3a');px(ctx,sx+7,sy+5,1,3,'#2f6ba6');px(ctx,sx+5,sy+6,2,1,'#57a54a');if(x%2){px(ctx,sx+9,sy+6,2,2,'#f0a0c0');px(ctx,sx+9,sy+6,1,1,'#fff')}}
+  }
+  if(t===PL){
+    const dn=y+1<MH?ground[gi(x,y+1)]:PL;if(dn===WA)px(ctx,sx,sy+14,16,2,'#3e2814');
+    if(x>0&&ground[gi(x-1,y)]===WA)px(ctx,sx,sy,1,16,'#3e2814');if(x<MW-1&&ground[gi(x+1,y)]===WA)px(ctx,sx+15,sy,1,16,'#3e2814');
+  }
 }
+
 function drawFence(x,y,sx,sy){
-  const f=(a,b)=>fence.has(gi(a,b));
-  px(ctx,sx+6,sy+4,4,11,'#7a5634');px(ctx,sx+6,sy+4,4,1,'#a47a4a');px(ctx,sx+6,sy+14,4,1,'#00000040');
-  if(f(x-1,y)){px(ctx,sx,sy+6,7,2,'#946a40');px(ctx,sx,sy+10,7,2,'#946a40')}
-  if(f(x+1,y)){px(ctx,sx+9,sy+6,7,2,'#946a40');px(ctx,sx+9,sy+10,7,2,'#946a40')}
-  if(f(x,y+1)){px(ctx,sx+7,sy+15,2,8,'#946a40')}
+  const f=(a,b)=>fence.has(gi(a,b)),r='#946a40',rl='#b8885a',rd='#6e4a2a';
+  px(ctx,sx+6,sy+14,5,2,'rgba(0,0,0,.25)');
+  if(f(x-1,y)){px(ctx,sx,sy+6,7,2,r);px(ctx,sx,sy+6,7,1,rl);px(ctx,sx,sy+10,7,2,r);px(ctx,sx,sy+10,7,1,rl);px(ctx,sx,sy+12,7,1,rd)}
+  if(f(x+1,y)){px(ctx,sx+9,sy+6,7,2,r);px(ctx,sx+9,sy+6,7,1,rl);px(ctx,sx+9,sy+10,7,2,r);px(ctx,sx+9,sy+10,7,1,rl);px(ctx,sx+9,sy+12,7,1,rd)}
+  if(f(x,y+1)){px(ctx,sx+7,sy+15,2,8,r);px(ctx,sx+7,sy+15,1,8,rl)}
+  px(ctx,sx+5,sy+3,5,12,'#7a5634');px(ctx,sx+5,sy+3,2,12,'#8c6640');px(ctx,sx+9,sy+3,1,12,'#5e3c22');px(ctx,sx+5,sy+2,5,1,'#a47a4a');px(ctx,sx+4,sy+3,1,12,'#3a2616');px(ctx,sx+10,sy+3,1,12,'#3a2616');px(ctx,sx+5,sy+1,5,1,'#3a2616');
+}
+function buildingArt(b,night){
+  return cached('b'+b.id+(night?1:0),b.w*T+16,b.h*T+24,g=>{
+    const X=8,Y=16,W=b.w*T,H=b.h*T,rh=(b.h-2)*T,wy=Y+rh,wh=H-rh,r=rng(b.x*31+b.y);
+    // wall + texture
+    px(g,X,wy,W,wh,b.wall);for(let k=0;k<W*wh/10;k++)px(g,X+(r()*W|0),wy+(r()*wh|0),1,1,r()<.5?shade(b.wall,-.07):shade(b.wall,.06));
+    if(!b.thatch&&!b.open){for(let i=0;i<=b.w;i++){const bx=X+i*T-(i===b.w?3:0);px(g,bx,wy,3,wh,'#5e3c1e');px(g,bx,wy,1,wh,'#7a5030')}
+      for(let i=0;i<b.w;i+=3){for(let k=0;k<14;k++)px(g,X+i*T+3+k,wy+4+Math.floor(k*.9),2,2,'#5e3c1e')}}
+    else if(b.thatch){for(let i=0;i<W;i+=5)px(g,X+i,wy,1,wh,shade(b.wall,-.18))}
+    px(g,X,wy,W,3,'#5e3c1e');
+    px(g,X,Y+H-5,W,5,'#8a8580');for(let i=0;i<W;i+=6)px(g,X+i+((i/6)%2?3:0),Y+H-5,1,5,'#6a6660');px(g,X,Y+H-5,W,1,'#a8a49c');px(g,X,Y+H-3,W,1,'#6a6660');
+    px(g,X,wy+3,W,3,'rgba(0,0,0,.22)');
+    // windows
+    if(!b.open){
+      for(let i=1;i<b.w-1;i+=2){if(b.door&&i===b.door[0]-b.x)continue;if(b.icon&&i===b.door[0]-b.x+1)continue;
+        const wx=X+i*T+3,wy2=wy+6;
+        if(b.shut){px(g,wx-4,wy2-1,3,11,b.shut);px(g,wx+11,wy2-1,3,11,b.shut);px(g,wx-3,wy2+1,1,7,shade(b.shut,-.3));px(g,wx+12,wy2+1,1,7,shade(b.shut,-.3))}
+        px(g,wx-1,wy2-1,12,11,'#4a3020');px(g,wx,wy2,10,9,night?'#ffd77a':'#5d7fa0');
+        if(night){px(g,wx,wy2,10,2,'#ffe9a8')}else{px(g,wx+1,wy2+1,3,1,'#b9d4ea');px(g,wx+1,wy2+2,1,2,'#b9d4ea');px(g,wx,wy2+6,10,3,'#4f6f8f')}
+        px(g,wx+4,wy2,2,9,'#4a3020');px(g,wx,wy2+4,10,1,'#4a3020');
+        if(b.flowers){px(g,wx-1,wy2+9,12,3,'#7a4a28');px(g,wx-1,wy2+9,12,1,'#9a6a3c');for(let k=0;k<5;k++){px(g,wx+k*2,wy2+7,2,2,'#3f8a3a');px(g,wx+k*2,wy2+7,1,1,['#e5604d','#ffd45c','#ef7d8f'][k%3])}}
+      }
+    } else {px(g,X+4,wy+4,W-8,wh-9,'#2a1a10');px(g,X+8,wy+19,W-16,6,'#d8b65a');px(g,X+12,wy+17,10,3,'#e8cc78');px(g,X+W-20,wy+10,6,13,'#6e4626');px(g,X+W-19,wy+9,4,2,'#8a5a32')}
+    if(b.door){const dx=b.door[0]*T-b.x*T+X+3,dy=Y+H-17;
+      px(g,dx-2,dy-2,14,17,'#6a6660');px(g,dx-1,dy-1,12,16,'#3e2814');px(g,dx,dy,10,15,'#7a4a28');for(let k=2;k<10;k+=3)px(g,dx+k,dy,1,15,'#5e3c1e');px(g,dx,dy+4,10,1,'#5e3c1e');px(g,dx,dy+10,10,1,'#5e3c1e');px(g,dx+7,dy+7,2,2,'#ffd45c');px(g,dx-1,Y+H-1,12,2,'#9c9890')}
+    // roof
+    const rc=b.roof,rD=shade(rc,-.25),rL=shade(rc,.18);
+    px(g,X-4,Y-3,W+8,rh+5,'#2a1a10');px(g,X-3,Y-2,W+6,rh+3,rc);
+    if(b.thatch){for(let x=X-3;x<X+W+3;x+=2)for(let y=Y-2;y<Y+rh+1;y+=1){const n=(x*13+y*7)%11;if(n<2)px(g,x,y,1,1,rL);else if(n<4)px(g,x,y,1,1,rD)}for(let x=X-3;x<X+W+3;x+=3)px(g,x,Y+rh-1,1,3,'#8a6a2a')}
+    else{for(let row=0,y=Y-1;y<Y+rh;y+=5,row++){px(g,X-3,y,W+6,1,rL);px(g,X-3,y+4,W+6,1,rD);for(let x=X-3+(row%2?4:0);x<X+W+3;x+=8)px(g,x,y+1,1,3,rD);for(let k=0;k<(W/14|0);k++)px(g,X-3+(r()*(W+6)|0),y+2,2,1,shade(rc,(r()-.5)*.25))}}
+    px(g,X-3,Y-2,W+6,2,shade(rc,-.4));px(g,X-3,Y-2,W+6,1,rL);
+    px(g,X-3,Y+rh,W+6,1,'#1a1008');
+    if(b.chimney){const cx=X+W-22,cy=Y-12;px(g,cx,cy,9,14,'#8a8580');for(let k=0;k<14;k+=3)px(g,cx+((k/3)%2?0:4),cy+k,1,3,'#6a6660');for(let k=2;k<14;k+=3)px(g,cx,cy+k,9,1,'#6a6660');px(g,cx-1,cy,11,2,'#6a6660');px(g,cx-1,cy,11,1,'#a8a49c')}
+    if(b.icon){const sx=b.door[0]*T-b.x*T+X+19,sy=wy+2;px(g,sx-6,sy,12,2,'#3e2814');px(g,sx-5,sy+2,1,3,'#3e2814');px(g,sx+4,sy+2,1,3,'#3e2814');px(g,sx-6,sy+5,12,10,'#c9a56b');px(g,sx-6,sy+5,12,1,'#e2cc92');px(g,sx-6,sy+14,12,1,'#8a6a3a');
+      if(b.icon==='mug'){px(g,sx-3,sy+7,5,6,'#e8e0d0');px(g,sx+2,sy+8,1,3,'#e8e0d0');px(g,sx-3,sy+7,5,1,'#fff');px(g,sx-2,sy+9,3,3,'#d8a040')}
+      if(b.icon==='seal'){px(g,sx-2,sy+7,5,5,'#b8453a');px(g,sx-1,sy+12,1,2,'#b8453a');px(g,sx+1,sy+12,1,2,'#b8453a');px(g,sx-1,sy+8,2,2,'#e5604d')}
+      if(b.icon==='crate')drawCrate(g,sx-3,sy+7,7);}
+  },false);
 }
 function drawBuilding(b,ox,oy,dark){
-  const X=b.x*T-ox,Y=b.y*T-oy,W=b.w*T,H=b.h*T,rh=(b.h-2)*T;
-  // wall
-  px(ctx,X,Y+rh,W,H-rh,b.wall);
-  for(let i=0;i<=b.w;i++)px(ctx,X+i*T-(i===b.w?2:0),Y+rh,2,H-rh,'#5e3c1e');
-  px(ctx,X,Y+rh,W,2,'#5e3c1e');px(ctx,X,Y+H-2,W,2,'#4a3020');
-  // windows
-  if(!b.open){
-    const wins=[];for(let i=1;i<b.w-1;i+=2)if(!b.door||i!==b.door[0]-b.x)wins.push(i);
-    for(const i of wins){const wx=X+i*T+4,wy=Y+rh+6;px(ctx,wx-1,wy-1,10,9,'#5e3c1e');px(ctx,wx,wy,8,7,dark>.2?'#ffd77a':'#6d8fb0');px(ctx,wx+3,wy,1,7,'#5e3c1e');px(ctx,wx,wy+3,8,1,'#5e3c1e');if(dark<=.2)px(ctx,wx+1,wy+1,2,1,'#b9d4ea')}
-  } else {px(ctx,X+4,Y+rh+4,W-8,H-rh-6,'#3a2616');px(ctx,X+8,Y+rh+18,W-16,6,'#d8b65a');px(ctx,X+12,Y+rh+16,8,3,'#e8cc78')}
-  if(b.door){const dx=b.door[0]*T-ox+3,dy=Y+H-15;px(ctx,dx-1,dy-1,12,16,'#3e2814');px(ctx,dx,dy,10,15,'#7a4a28');px(ctx,dx+4,dy,1,15,'#5e3c1e');px(ctx,dx+7,dy+7,1,2,'#ffd45c')}
-  // roof
-  const r=b.roof;
-  px(ctx,X-3,Y-2,W+6,rh+4,'#3a2616');
-  px(ctx,X-2,Y-1,W+4,rh+2,r);
-  for(let y=Y+3;y<Y+rh;y+=4){px(ctx,X-2,y,W+4,1,'#00000033');if(!b.thatch)for(let x=X+((y>>2)%2)*6;x<X+W;x+=12)px(ctx,x,y-3,1,3,'#00000022')}
-  if(b.thatch)for(let x=X;x<X+W;x+=3)px(ctx,x,Y+rh-1,1,3,'#a8863a');
-  px(ctx,X-2,Y-1,W+4,2,'#ffffff30');
-  if(b.id==='inn'){px(ctx,X+W-24,Y-10,8,12,'#7a6a5a');px(ctx,X+W-24,Y-10,8,2,'#5a4a3a');const s=(now*8)%12;px(ctx,X+W-22+Math.sin(now*2)*2,Y-14-s,3,3,`rgba(220,220,220,${.6-s/24})`)}
-  // sign
-  if(b.icon){const sx=b.door[0]*T-ox+16,sy=Y+rh+2;px(ctx,sx,sy,1,4,'#3e2814');px(ctx,sx-4,sy+4,10,8,'#c9a56b');px(ctx,sx-4,sy+4,10,1,'#e2cc92');
-    if(b.icon==='mug'){px(ctx,sx-1,sy+6,4,5,'#e8e0d0');px(ctx,sx+3,sy+7,1,2,'#e8e0d0');px(ctx,sx-1,sy+6,4,1,'#fff')}
-    if(b.icon==='seal'){px(ctx,sx-1,sy+6,4,4,'#b8453a');px(ctx,sx,sy+10,2,2,'#b8453a')}
-    if(b.icon==='crate')drawCrate(ctx,sx-2,sy+6,6);}
+  const X=b.x*T-ox,Y=b.y*T-oy,W=b.w*T,H=b.h*T;
+  ctx.fillStyle='rgba(20,30,10,.22)';ctx.fillRect(X+W+4,Y+6,6,H-4);ctx.fillRect(X+6,Y+H,W+4,4);
+  ctx.drawImage(buildingArt(b,dark>.2),X-8,Y-16);
+  if(b.chimney){const s=(now*8)%14;for(const k of [0,7]){const ss=(s+k)%14;ctx.fillStyle=`rgba(225,225,225,${.55-ss/28})`;ctx.fillRect(X+W-19+Math.round(Math.sin(now*2+k)*2+ss*.3),Y-14-ss,3+(ss>7?1:0),3+(ss>7?1:0))}}
 }
 function drawProp(p,sx,sy,dark){
-  if(p.k==='crates'){drawCrate(ctx,sx,sy+2,14);drawCrate(ctx,sx+3,sy-8,11)}
-  if(p.k==='well'){px(ctx,sx+1,sy+5,14,10,'#8a8a90');px(ctx,sx+1,sy+5,14,2,'#a8a8b0');px(ctx,sx+4,sy+7,8,4,'#1d3550');px(ctx,sx+2,sy-6,1,12,'#5e3c1e');px(ctx,sx+13,sy-6,1,12,'#5e3c1e');px(ctx,sx,sy-9,16,4,'#8a4a2a');px(ctx,sx+7,sy-5,2,5,'#a47a4a')}
-  if(p.k==='lamp'){px(ctx,sx+7,sy+2,2,13,'#3e2814');px(ctx,sx+5,sy-2,6,5,'#2a1d14');px(ctx,sx+6,sy-1,4,3,dark>.15?'#ffe08a':'#7a6a4a');px(ctx,sx+5,sy+14,6,2,'#00000040')}
-  if(p.k==='logs'){for(const [lx,ly] of [[1,9],[6,9],[11,9],[3.5,4],[8.5,4],[6,-1]]){px(ctx,sx+lx,sy+ly,5,5,'#7a4a28');px(ctx,sx+lx+1,sy+ly+1,3,3,'#d8b07a');px(ctx,sx+lx+2,sy+ly+2,1,1,'#9a6a3c')}px(ctx,sx,sy+14,16,2,'#00000040');px(ctx,sx+13,sy+2,1,8,'#6b4426');px(ctx,sx+11,sy+1,5,3,'#9a9aa0')}
-  if(p.k==='barrel'){px(ctx,sx+3,sy+2,10,13,'#8a5a2a');px(ctx,sx+3,sy+4,10,1,'#4a4a50');px(ctx,sx+3,sy+11,10,1,'#4a4a50');px(ctx,sx+3,sy+2,10,1,'#a47a4a')}
-  if(p.k==='board'){px(ctx,sx+2,sy+6,1,9,'#5e3c1e');px(ctx,sx+13,sy+6,1,9,'#5e3c1e');px(ctx,sx,sy-2,16,10,'#8a5a2a');px(ctx,sx+1,sy-1,14,8,'#c9a56b');px(ctx,sx+3,sy,4,5,'#f0e6d0');px(ctx,sx+9,sy+1,4,4,'#f0e6d0');px(ctx,sx+4,sy+1,2,1,'#b8453a')}
+  if(p.k==='crates'){px(ctx,sx,sy+14,16,2,'rgba(0,0,0,.25)');drawCrate(ctx,sx,sy+2,14);drawCrate(ctx,sx+3,sy-8,11)}
+  if(p.k==='well'){px(ctx,sx,sy+14,16,2,'rgba(0,0,0,.25)');px(ctx,sx+1,sy+4,14,11,'#8a8a90');for(let y=0;y<11;y+=3){px(ctx,sx+1,sy+4+y,14,1,'#6e6e76');for(let x=(y/3)%2?2:5;x<14;x+=6)px(ctx,sx+1+x,sy+4+y,1,3,'#6e6e76')}px(ctx,sx+1,sy+4,14,1,'#b0b0b8');
+    px(ctx,sx+3,sy+5,10,3,'#16263a');px(ctx,sx+2,sy-7,2,12,'#5e3c1e');px(ctx,sx+12,sy-7,2,12,'#5e3c1e');px(ctx,sx+2,sy-7,1,12,'#7a5030');
+    px(ctx,sx-1,sy-11,18,5,'#8a4a2a');px(ctx,sx-1,sy-11,18,1,'#a8643a');px(ctx,sx-1,sy-7,18,1,'#5e2e1a');px(ctx,sx+3,sy-6,10,1,'#4a3020');px(ctx,sx+7,sy-5,1,4,'#c8b090');px(ctx,sx+6,sy-1,3,3,'#7a5030')}
+  if(p.k==='lamp'){px(ctx,sx+5,sy+14,6,2,'rgba(0,0,0,.25)');px(ctx,sx+5,sy+12,6,3,'#2a1d14');px(ctx,sx+7,sy+1,2,12,'#3e2814');px(ctx,sx+7,sy+1,1,12,'#5e3c22');
+    px(ctx,sx+4,sy-4,8,1,'#2a1d14');px(ctx,sx+5,sy-5,6,1,'#2a1d14');px(ctx,sx+4,sy-3,8,6,'#2a1d14');px(ctx,sx+5,sy-2,6,4,dark>.15?'#ffe08a':'#8a9aa0');if(dark>.15)px(ctx,sx+6,sy-1,4,2,'#fff6c8');else px(ctx,sx+5,sy-2,2,1,'#c8d8e0');px(ctx,sx+7,sy-2,2,4,'#2a1d14')}
+  if(p.k==='logs'){px(ctx,sx,sy+14,16,2,'rgba(0,0,0,.25)');for(const [lx,ly] of [[1,9],[6,9],[11,9],[3.5,4],[8.5,4],[6,-1]]){px(ctx,sx+lx,sy+ly,5,5,'#5e3c1e');px(ctx,sx+lx+1,sy+ly+1,3,3,'#d8b07a');px(ctx,sx+lx+2,sy+ly+2,1,1,'#9a6a3c')}px(ctx,sx+13,sy+2,1,8,'#6b4426');px(ctx,sx+11,sy+1,5,3,'#9a9aa0');px(ctx,sx+11,sy+1,5,1,'#c8c8d0')}
+  if(p.k==='barrel'){px(ctx,sx+3,sy+14,10,2,'rgba(0,0,0,.25)');px(ctx,sx+3,sy+2,10,13,'#8a5a2a');px(ctx,sx+2,sy+4,12,9,'#8a5a2a');for(let x=4;x<12;x+=3)px(ctx,sx+x,sy+2,1,13,'#6e4626');px(ctx,sx+4,sy+2,2,13,'#a4723f');
+    px(ctx,sx+2,sy+4,12,1,'#4a4a50');px(ctx,sx+2,sy+11,12,1,'#4a4a50');px(ctx,sx+3,sy+4,4,1,'#8a8a96');px(ctx,sx+3,sy+11,4,1,'#8a8a96');px(ctx,sx+3,sy+2,10,2,'#6e4626');px(ctx,sx+4,sy+2,8,1,'#b8864e')}
+  if(p.k==='board'){px(ctx,sx+2,sy+14,12,2,'rgba(0,0,0,.25)');px(ctx,sx+2,sy+6,2,9,'#5e3c1e');px(ctx,sx+12,sy+6,2,9,'#5e3c1e');px(ctx,sx-1,sy-3,18,11,'#6e4626');px(ctx,sx,sy-2,16,9,'#c9a56b');px(ctx,sx-1,sy-4,18,2,'#8a4a2a');
+    px(ctx,sx+2,sy-1,5,6,'#f0e6d0');px(ctx,sx+3,sy+1,3,1,'#8a8070');px(ctx,sx+3,sy+3,2,1,'#8a8070');px(ctx,sx+9,sy,5,5,'#f0e6d0');px(ctx,sx+10,sy+2,3,1,'#8a8070');px(ctx,sx+4,sy-1,1,1,'#b8453a');px(ctx,sx+11,sy,1,1,'#b8453a');
+    if(state&&state.requests&&state.requests.some(r=>!r.done)&&Math.floor(now*2)%2){px(ctx,sx+7,sy-12,2,5,'#ffd45c');px(ctx,sx+7,sy-6,2,2,'#ffd45c')}}
 }
 function render(){
   if(started&&scene){renderInterior();return}
@@ -1045,7 +1165,7 @@ function render(){
     px(ctx,X-1,Y-1+dip,3,3,'#e5604d');px(ctx,X-1,Y-1+dip,3,1,'#fff');if(fishing.state==='bite'){const r=(fishing.t*20)%8;ctx.strokeStyle='#cfe8f5';ctx.strokeRect(X-2-r,Y-r/2,4+r*2,2+r)}}
   // sorted objects
   const objs=[];
-  for(const t of trees)objs.push({y:t.y*T+15,d:()=>{ctx.drawImage(TREE[t.v],t.x*T-4-ox,t.y*T+16-32-oy);if(state&&t.chopDay===state.day){px(ctx,t.x*T+6-ox,t.y*T+10-oy,4,3,'#d8b07a');px(ctx,t.x*T+3-ox,t.y*T+15-oy,2,1,'#d8b07a');px(ctx,t.x*T+11-ox,t.y*T+14-oy,2,1,'#d8b07a')}}});
+  for(const t of trees)objs.push({y:t.y*T+15,d:()=>{ctx.fillStyle='rgba(10,30,10,.25)';ctx.fillRect(t.x*T-3-ox,t.y*T+13-oy,22,4);ctx.fillRect(t.x*T-1-ox,t.y*T+17-oy,18,1);ctx.drawImage(TREE[t.v],t.x*T-6-ox,t.y*T+16-37-oy);if(state&&t.chopDay===state.day){px(ctx,t.x*T+6-ox,t.y*T+10-oy,4,3,'#d8b07a');px(ctx,t.x*T+3-ox,t.y*T+15-oy,2,1,'#d8b07a');px(ctx,t.x*T+11-ox,t.y*T+14-oy,2,1,'#d8b07a')}}});
   for(const b of buildings)objs.push({y:(b.y+b.h)*T-1,d:()=>drawBuilding(b,ox,oy,dark)});
   for(const f of fence){const x=f%MW,y=Math.floor(f/MW);objs.push({y:y*T+14,d:()=>drawFence(x,y,x*T-ox,y*T-oy)})}
   for(const p of props)objs.push({y:p.y*T+15,d:()=>drawProp(p,p.x*T-ox,p.y*T-oy,dark)});
@@ -1060,6 +1180,7 @@ function render(){
       if(player.busy){const X=Math.round(player.x-ox),Y=Math.round(player.y-oy);px(ctx,X-8,Y-26,16,3,'#000a');px(ctx,X-7,Y-25,Math.round(14*player.busy.t/player.busy.dur),1,'#8fd16a')}}});
   }
   objs.sort((a,b)=>a.y-b.y);for(const o of objs)o.d();
+  drawBugs(ox,oy,dark);
   // night
   if(dark>0){
     lg.globalCompositeOperation='source-over';lg.clearRect(0,0,VW,VH);lg.fillStyle=`rgba(12,16,48,${dark})`;lg.fillRect(0,0,VW,VH);
@@ -1073,6 +1194,7 @@ function render(){
     for(const p of props)if(p.k==='lamp'){const x=p.x*T+8-ox,y=p.y*T-oy,g=ctx.createRadialGradient(x,y,0,x,y,30);g.addColorStop(0,`rgba(255,190,90,${.22*dark})`);g.addColorStop(1,'rgba(255,190,90,0)');ctx.fillStyle=g;ctx.fillRect(x-30,y-30,60,60)}
     ctx.globalCompositeOperation='source-over';
   } else if(state){const h=hour();if(h>16&&h<17.5){ctx.fillStyle=`rgba(255,140,60,${(h-16)/1.5*.08})`;ctx.fillRect(0,0,VW,VH)}}
+  drawWeather(ox,oy,dark);
   overlays(ox,oy);
 }
 function overlays(ox,oy){
@@ -1091,8 +1213,9 @@ function hud(){
   <div class="row"><span>Energy</span><span>${e}/${state.maxE}</span></div><div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>
   <div class="row" style="font-size:.85em;opacity:.9"><span>Job: ${state.held.length?state.held.map(j=>JOBS[j].titles[tier(j)]).join(', '):'none yet'}</span><span>Rep ${state.rep}</span></div>`;
   if(h!==hudCache){$('hud').innerHTML=h;hudCache=h}
-  $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day}${state.room>0?` · Room ${state.room}n`:''}${scene?`<br>${scene.name}${scene.home?` · Comfort ${comfort(scene.home)}`:''}`:''}`;
-  const g=state.rank>=1?`<h3>Freeman reached</h3><div>Next rank, Guildsman, comes in a later build.</div>`:`<h3>Goal: become a Freeman</h3>`+(state.held.length?'':`<div class="no" style="color:#ffd45c">Find work: talk to Bram, Mae, Odo, Hew or Greta</div>`)+checks().map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then visit the Reeve's Hall (8 am to 6 pm)</div>`;
+  $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day} · ${WEATHER[state.weather].n}${state.room>0?` · Room ${state.room}n`:''}${scene?`<br>${scene.name}${scene.home?` · Comfort ${comfort(scene.home)}`:''}`:''}`;
+  let g=state.rank>=1?`<h3>Freeman reached</h3><div>Next rank, Guildsman, comes in a later build.</div>`:`<h3>Goal: become a Freeman</h3>`+(state.held.length?'':`<div class="no" style="color:#ffd45c">Find work: talk to Bram, Mae, Odo, Hew or Greta</div>`)+checks().map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then visit the Reeve's Hall (8 am to 6 pm)</div>`;
+  const ro=(state.requests||[]).filter(r=>!r.done).length;if(ro)g+=`<div style="color:#9fe0ff;margin-top:.2em">Notice board: ${ro} request${ro>1?'s':''} today</div>`;
   if($('goal').dataset.h!==g){$('goal').innerHTML=g;$('goal').dataset.h=g}
   const pr=$('prompt');
   let ptxt='';
@@ -1114,6 +1237,7 @@ function begin(s,saved){
   s.xp.wood=s.xp.wood||0;s.xp.cook=s.xp.cook||0;if(!s.held)s.held=[];if(!s.jobs)s.jobs=defaultJobs();if(!s.rel)s.rel={};if(!s.inv)s.inv={};if(player.carry===true)player.carry=null;
   state=s;scene=s.scene&&SCENES[s.scene]?SCENES[s.scene]:null;if(!scene)s.scene=null;player.x=s.x;player.y=s.y;player.dir=s.dir||0;
   if(saved&&saved.horses)saved.horses.forEach((g,i)=>{if(horses[i])horses[i].groomed=g});
+  if(!state.weather)state.weather='clear';if(state.reqDay!==state.day)rollRequests();
   prevHour=Math.floor(hour());lastMuck=state.time;muck=[];for(let i=0;i<4;i++)spawnMuck();
   $('title').hidden=true;for(const id of ['hud','clock','goal'])$(id).hidden=false;
   started=true;paused=false;sfx.lvl();save();
@@ -1129,7 +1253,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
+window.__game={talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
 }
 </script>
 </body>

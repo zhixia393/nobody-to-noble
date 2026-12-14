@@ -13,6 +13,9 @@ A pixel-art rags-to-riches life sim. You start as a nobody with 3 coins and a st
   - Greta: wash dishes, later cook stew in the inn kitchen (Cooking)
 - One job at a time as a Peasant, two as a Freeman
 - Friendships with 8 villagers: daily chats with lines that change as you grow closer, gifts with loves and hates, hearts that unlock promotions
+- Detailed pixel art: outlined, shaded characters and horses, layered trees, shingled and timber-framed buildings, grass edges, deep water with lily pads
+- Weather each day (clear, rain, fog), butterflies by day and fireflies at night
+- Daily villager requests on the notice board for coins and friendship
 - Day/night cycle with energy; eat at the inn, sleep before 2 am or pass out
 - Random starting life: Orphan, Farmhand's kid or Disgraced squire, each with a perk
 - Walk inside the inn, Reeve's Hall, warehouse, your lean-to and your rented room
