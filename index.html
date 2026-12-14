@@ -159,7 +159,7 @@ const props = [
   {k:'crates', x:24,y:22}, {k:'crates', x:25,y:22}, {k:'crates', x:24,y:21},
   {k:'well', x:22,y:13},
   {k:'lamp',x:18,y:9},{k:'lamp',x:21,y:13},{k:'lamp',x:22,y:20},{k:'lamp',x:13,y:12},{k:'lamp',x:30,y:9},{k:'lamp',x:34,y:21},{k:'lamp',x:11,y:21},
-  {k:'barrel',x:33,y:21},{k:'barrel',x:11,y:19},{k:'board',x:23,y:9},
+  {k:'barrel',x:33,y:21},{k:'logs',x:36,y:13},{k:'barrel',x:11,y:19},{k:'board',x:23,y:9},
 ];
 for(const p of props) setSolid(p.x,p.y);
 // water is solid
@@ -183,12 +183,13 @@ const npcs = [
   {id:'bram', name:'Bram the Dockmaster', x:26,y:21, dir:0, c:{skin:'#d9a77c',hair:'#6b3d1f',shirt:'#5b6f8a',pants:'#3c3226',hat:'#3c4a5a',beard:1}},
   {id:'mae', name:'Old Mae, fishwife', x:33,y:23, dir:2, c:{skin:'#f1c9a0',hair:'#cfcfcf',shirt:'#3f7a6a',pants:'#4a3a2a',hat:'#b8453a'}},
   {id:'odo', name:'Odo the Stablemaster', x:14,y:9, dir:0, c:{skin:'#a8714a',hair:'#2b1c12',shirt:'#8a5a2a',pants:'#3c3226',hat:'#d8b65a'}},
+  {id:'hew', name:'Hew the Woodcutter', x:35,y:13, dir:3, c:{skin:'#d9a77c',hair:'#8a2f1c',shirt:'#a8432f',pants:'#3c3226',beard:1}},
 ];
 for(const n of npcs) setSolid(n.x,n.y);
 const walkers = [
-  {name:'Tilda',c:{skin:'#f1c9a0',hair:'#c58b3c',shirt:'#b0567a',pants:'#5a3a4a'},path:[[20,12],[20,20],[14,22],[20,21],[20,12],[30,10],[36,11]],i:0,x:20*16+8,y:12*16+12,dir:0,t:0,wait:0,
+  {id:'tilda',name:'Tilda',c:{skin:'#f1c9a0',hair:'#c58b3c',shirt:'#b0567a',pants:'#5a3a4a'},path:[[20,12],[20,20],[14,22],[20,21],[20,12],[30,10],[36,11]],i:0,x:20*16+8,y:12*16+12,dir:0,t:0,wait:0,
     lines:['Mind the Reeve. He counts every coin twice.','They say the old castle up north has stood empty for a generation.','Bread at the Heron is fresh before noon.']},
-  {name:'Pell',c:{skin:'#7a4e2e',hair:'#2b1c12',shirt:'#6a8a3a',pants:'#3c3226'},path:[[36,10],[25,11],[19,10],[19,18],[19,10],[28,11]],i:0,x:36*16+8,y:10*16+12,dir:0,t:0,wait:0,
+  {id:'pell',name:'Pell',c:{skin:'#7a4e2e',hair:'#2b1c12',shirt:'#6a8a3a',pants:'#3c3226'},path:[[36,10],[25,11],[19,10],[19,18],[19,10],[28,11]],i:0,x:36*16+8,y:10*16+12,dir:0,t:0,wait:0,
     lines:['A Freeman can join a guild. A peasant can only watch.','Bram pays fair. His back pays the rest.','Mae once caught a golden carp. Or so she says.']},
 ];
 
@@ -210,7 +211,8 @@ function drawPerson(g,x,y,dir,step,c,carry){
   else if(dir===2){px(g,X+3,Y,6,2,c.hair);px(g,X+6,Y+1,4,4,c.hair);px(g,X+4,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+3,Y+5,4,2,c.hair)}
   else{px(g,X+3,Y,6,2,c.hair);px(g,X+2,Y+1,4,4,c.hair);px(g,X+7,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+5,Y+5,4,2,c.hair)}
   if(c.hat){px(g,X+2,Y-1,8,2,c.hat);px(g,X+1,Y+1,10,1,c.hat)}
-  if(carry) drawCrate(g,X-1,Y-11,14);
+  if(carry==='log'){px(g,X-2,Y-4,16,5,'#7a4a28');px(g,X-2,Y-4,16,1,'#9a6a3c');px(g,X-2,Y-4,2,5,'#d8b07a');px(g,X+12,Y-4,2,5,'#d8b07a');px(g,X-1,Y-3,1,1,'#9a6a3c')}
+  else if(carry) drawCrate(g,X-1,Y-11,14);
 }
 function drawCrate(g,x,y,s=16){px(g,x,y,s,s,'#a4723f');px(g,x,y,s,1,'#c08a52');px(g,x,y+s-1,s,1,'#5e3c1e');px(g,x,y,1,s,'#5e3c1e');px(g,x+s-1,y,1,s,'#5e3c1e');px(g,x+1,y+Math.floor(s/2),s-2,1,'#6e4626');for(let i=2;i<s-2;i++)px(g,x+i,y+i,1,1,'#7a4f28')}
 function drawHorse(g,h){
@@ -228,12 +230,12 @@ function drawHorse(g,h){
 // ===================== game state =====================
 const BACKGROUNDS = [
   {id:'orphan', name:'Orphan of the docks', story:"Nobody claimed you. You learned to move fast and keep your head down.", perk:'Quick feet: you walk 15% faster.', shirt:'#7d6f5c', pants:'#4a3f33'},
-  {id:'farm', name:"Farmhand's kid", story:'You grew up mucking out barns before you could read.', perk:'Starts with Husbandry Lv 2 (you can groom horses from day one).', shirt:'#5f7f3a', pants:'#4a3a2a'},
+  {id:'farm', name:"Farmhand's kid", story:'You grew up mucking out barns before you could read.', perk:'Starts with Husbandry Lv 2, so Odo will promote you sooner.', shirt:'#5f7f3a', pants:'#4a3a2a'},
   {id:'squire', name:'Disgraced squire', story:'You were a knight\'s squire until a scandal that was not entirely your fault.', perk:'Strength Lv 2 and +10 max energy, but your name is mud: reputation starts at -5.', shirt:'#4d6488', pants:'#3a3340'},
 ];
 const FIRST=['Wil','Ada','Rook','Bess','Tam','Hugh','Nell','Osric','Maud','Jory','Edda','Cob','Wren','Alys','Dunn','Piers'];
 const LAST=['of Nowhere','Mudfoot','the Younger','Ashby','Penny','Strawick','Lowe','Fenn','Rushlight','Crumb'];
-const SKILLS = {str:'Strength', fish:'Fishing', husb:'Husbandry'};
+const SKILLS = {str:'Strength', fish:'Fishing', husb:'Husbandry', wood:'Woodcraft', cook:'Cooking'};
 const XP = [0,10,25,45,70,100,140,190,250,320];
 const lvl = xp => {let l=0;for(const t of XP)if(xp>=t)l++;return l};
 const RANKS = ['Peasant','Freeman','Guildsman','Burgher','Knight','Lord','Noble'];
@@ -247,7 +249,8 @@ function rollLife(){
     name: pick(FIRST)+' '+pick(LAST), bg: bg.id,
     look:{skin:pick(SKIN),hair:pick(HAIR),shirt:bg.shirt,pants:bg.pants},
     coins:3, energy: bg.id==='squire'?110:100, maxE: bg.id==='squire'?110:100, rep: bg.id==='squire'?-5:0, rank:0,
-    xp:{str:bg.id==='squire'?10:0, fish:0, husb:bg.id==='farm'?10:0},
+    xp:{str:bg.id==='squire'?10:0, fish:0, husb:bg.id==='farm'?10:0, wood:0, cook:0},
+    held:[], jobs:defaultJobs(), rel:{}, inv:{},
     day:1, time:6*60, room:0, x:15*16+8, y:16*16+12, dir:0,
     stats:{crates:0,fish:0,muck:0,groom:0}, wellDay:0, seenHelp:false,
     homes:defaultHomes(), store:{}, scene:null,
@@ -265,6 +268,7 @@ let floaters = [];
 let fishing = null;
 let paused = true, started = false;
 let lastMuck = 0;
+let pickedToday = new Set();
 
 // ===================== audio =====================
 let actx=null;
@@ -306,15 +310,17 @@ function inter(){
   const list=[];
   for(const m of muck) list.push({r:{x:m.x-8,y:m.y-8,w:16,h:16},label:'Shovel muck',act:()=>doMuck(m)});
   for(const h of horses) list.push({r:{x:h.x-9,y:h.y-12,w:18,h:14},label:'Groom horse',act:()=>doGroom(h)});
-  list.push({r:tileRect(24,21,2,2),label:player.carry?'You already have a crate':'Lift a crate',act:pickCrate});
-  list.push({r:tileRect(7,20),label:player.carry?'Deliver crate':'Enter the warehouse',act:()=>player.carry?deliverCrate():tryEnter('ware')});
+  list.push({r:tileRect(24,21,2,2),label:player.carry?'Your arms are full':'Lift a crate',act:pickCrate});
+  list.push({r:tileRect(7,20),label:player.carry==='crate'?'Deliver crate':'Enter the warehouse',act:()=>player.carry==='crate'?deliverCrate():tryEnter('ware')});
   list.push({r:tileRect(19,8),label:'Enter the Tipsy Heron',act:()=>tryEnter('inn')});
   list.push({r:tileRect(31,8),label:"Enter the Reeve's Hall",act:()=>tryEnter('hall')});
   list.push({r:tileRect(15,15),label:'Enter your lean-to',act:()=>tryEnter('shack')});
   list.push({r:tileRect(22,13),label:'Drink from the well',act:well});
   list.push({r:tileRect(23,9),label:'Read the notice board',act:board});
-  for(const n of npcs) list.push({r:tileRect(n.x,n.y),label:'Talk to '+n.name,act:()=>talk(n)});
-  for(const w of walkers) list.push({r:{x:w.x-6,y:w.y-14,w:12,h:14},label:'Talk to '+w.name,act:()=>dialog(w.name,pick(w.lines))});
+  for(const n of npcs) list.push({r:tileRect(n.x,n.y),label:'Talk to '+n.name,act:()=>talk(n.id)});
+  for(const w of walkers) list.push({r:{x:w.x-6,y:w.y-14,w:12,h:14},label:'Talk to '+w.name,act:()=>talk(w.id)});
+  list.push({r:tileRect(36,13),label:player.carry==='log'?'Stack the log':"Hew's woodpile",act:stackLog});
+  if(state&&holds('wood')&&!player.carry)for(const t of trees)list.push({r:tileRect(t.x,t.y),label:t.chopDay===state.day?'Already chopped today':'Chop wood',act:()=>chop(t)});
   return list;
 }
 const DV=[[0,1],[0,-1],[-1,0],[1,0]];
@@ -326,65 +332,249 @@ function findTarget(){
   if(best)return best;
   if(scene)return null;
   const tx=Math.floor(qx/T),ty=Math.floor((player.y-2+dy*12)/T),ptx=Math.floor(player.x/T),pty=Math.floor((player.y-2)/T);
+  if(inMap(tx,ty)&&ground[gi(tx,ty)]===FLW&&!solid[gi(tx,ty)]&&!player.carry&&!pickedToday.has(gi(tx,ty)))return {label:'Pick wildflowers',act:()=>{if(pickedToday.size>=6){toast("You've picked enough flowers for today.");return}pickedToday.add(gi(tx,ty));addItem('flowers');float('+ wildflowers','#ff8fa8');sfx.ui()}};
   if(inMap(tx,ty)&&ground[gi(ptx,pty)]===PL&&ground[gi(tx,ty)]===WA&&!player.carry) return {label:'Cast your line',act:castLine,fish:[tx,ty]};
   return null;
 }
 
+// ===================== jobs =====================
+const JOBS={
+  haul:{boss:'bram',skill:'str',titles:['Crate hauler','Dockhand','Loading foreman'],perks:['','Pay x1.5.','Pay x2, and crates no longer slow you down.'],
+    howto:()=>`Lift a crate from the pile on the dock and carry it west to the warehouse door. ${haulPay()}c a crate. 8 energy each. Docks open 6 am to 6 pm. Raises Strength.`},
+  fish:{boss:'mae',skill:'fish',titles:['Line helper','Fisher','Master angler'],perks:['','Pay x1.5 and a longer moment to pull.','Pay x2 and rarer fish bite more often.'],
+    howto:()=>`Stand on the pier facing the water and press E to cast. When the "!" appears, pull right away. Mae buys the catch: minnow, perch, silver trout, golden carp. 5 energy a cast. Any hour. Raises Fishing.`},
+  stable:{boss:'odo',skill:'husb',titles:['Muck shoveler','Stable hand','Head groom'],perks:['','Pay x1.5, and you may groom the horses (once each per day).','Pay x2.'],
+    howto:()=>`Shovel the muck piles in the paddock for ${stablePay(1)}c each (4 energy).${tier('stable')>=1?` Groom each horse once a day for ${stablePay(3)}c (5 energy).`:' Stable hands also groom the horses.'} Open 6 am to 8 pm. Raises Husbandry.`},
+  wood:{boss:'hew',skill:'wood',titles:['Kindling gatherer','Woodcutter','Forester'],perks:['','Pay x1.5.','Pay x2, and logs no longer slow you down.'],
+    howto:()=>`Chop any tree (once per tree per day), then carry the log to Hew's woodpile in the east. ${woodPay()}c a log. 7 energy a chop. 6 am to 7 pm. Raises Woodcraft. Sometimes you whittle a bird from the offcuts.`},
+  kitchen:{boss:'greta',skill:'cook',titles:['Dish scrubber',"Cook's helper",'Head cook'],perks:['','Pay x1.5, and you may cook stew at the stove.','Pay x2, and you get a free bowl (+10 energy) for each stew.'],
+    howto:()=>`In the inn, wash dishes at the tub for ${mult('kitchen',1)}c (3 energy).${tier('kitchen')>=1?` Cook stew at the stove for ${mult('kitchen',4)}c (6 energy).`:" Cook's helpers also cook stew."} 8 am to midnight. Raises Cooking.`},
+};
+const PROMO=[null,{skill:2,done:12,hearts:2},{skill:4,done:35,hearts:5}];
+const MULT=[1,1.5,2];
+const tier=j=>state.jobs[j].tier;
+const mult=(j,base)=>Math.ceil(base*MULT[tier(j)]);
+const holds=j=>state.held.includes(j);
+const maxJobs=()=>state.rank>=1?2:1;
+const haulPay=()=>mult('haul',2+Math.floor((L('str')-1)/2));
+const woodPay=()=>mult('wood',3+Math.floor((L('wood')-1)/2));
+const stablePay=b=>mult('stable',b+Math.floor((L('husb')-1)/2));
+function jobDone(j){state.jobs[j].done++}
+function notHired(who,j,msg){dialog(PEOPLE[who].full,msg+`\n\n(Talk to ${PEOPLE[who].name} and ask for work to start this job.)`)}
 function pickCrate(){
-  if(player.carry){toast('Your arms are full. Take it to the warehouse west of here.');return}
+  if(!holds('haul')){notHired('bram','haul','Bram steps in front of the pile. "Hands off. Those crates are for my workers."');return}
+  if(player.carry){toast('Your arms are full.');return}
   if(!isDay()){dialog('Crates','Bram has gone home. The dock opens again at 6 am.');return}
   if(!useEnergy(8))return;
-  player.carry=true;sfx.ui();
+  player.carry='crate';sfx.ui();
   if(!state.stats.crates) toast('Carry it to the warehouse door, west along the road.');
 }
 function deliverCrate(){
-  if(!player.carry){dialog('Warehouse',"Bram's crates come here. Lift one at the docks (southeast) and carry it to this door.");return}
-  player.carry=false;state.stats.crates++;
-  const pay=2+Math.floor((L('str')-1)/2);addCoins(pay);addRep(1);addXp('str',4);
+  if(player.carry!=='crate'){dialog('Warehouse',"Bram's crates come here.");return}
+  player.carry=null;state.stats.crates++;jobDone('haul');
+  addCoins(haulPay());addRep(1);addXp('str',4);
+}
+function chop(t){
+  if(player.carry){toast('Your arms are full.');return}
+  if(t.chopDay===state.day){toast('You already took a log from this tree today.');return}
+  if(hour()>=19){dialog('Woods','Too dark to swing an axe safely. Hew stops at 7 pm.');return}
+  if(!useEnergy(7))return;
+  player.busy={t:0,dur:Math.max(.6,1.5-.1*(L('wood')-1)),done:()=>{t.chopDay=state.day;player.carry='log';sfx.ui();
+    if(L('wood')>=2&&Math.random()<.15){addItem('bird');toast('You whittle a small bird from an offcut.','#9fe0ff')}}};
+}
+function stackLog(){
+  if(player.carry!=='log'){dialog("Hew's woodpile",holds('wood')?'Bring logs here. Chop any tree to get one.':'A neat stack of firewood. Hew is very particular about it.');return}
+  player.carry=null;state.stats.logs=(state.stats.logs||0)+1;jobDone('wood');addCoins(woodPay());addRep(1);addXp('wood',4);
 }
 function doMuck(m){
+  if(!holds('stable')){notHired('odo','stable','Odo raises an eyebrow. "You want to shovel my muck for free? ...No, I\'d best hire you properly."');return}
   if(hour()>=20){dialog('Stable','Odo has locked up for the night. Come back at dawn.');return}
   if(!useEnergy(4))return;
-  player.busy={t:0,dur:Math.max(.35,1-.08*(L('husb')-1)),done:()=>{muck=muck.filter(x=>x!==m);state.stats.muck++;addCoins(1+Math.floor((L('husb')-1)/2));addRep(1);addXp('husb',3)}};
+  player.busy={t:0,dur:Math.max(.35,1-.08*(L('husb')-1)),done:()=>{muck=muck.filter(x=>x!==m);state.stats.muck++;jobDone('stable');addCoins(stablePay(1));addRep(1);addXp('husb',3);
+    if(Math.random()<.12){addItem('horseshoe');toast('You found a lucky horseshoe in the straw!','#9fe0ff')}}};
 }
 function doGroom(h){
-  if(L('husb')<2){dialog('Groom horse','The horse snorts and sidesteps. Odo says you need Husbandry level 2 before you groom his horses. Shovel muck to learn.');return}
+  if(!holds('stable')){notHired('odo','stable','The horse snorts and sidesteps. Odo calls over: "Only my stable hands groom them."');return}
+  if(tier('stable')<1){dialog('Groom horse','Odo shakes his head. "Muck first. Grooming is for stable hands. Ask me about a promotion when you\'re ready."');return}
   if(h.groomed===state.day){toast('This horse is already gleaming today.');return}
   if(hour()>=20){dialog('Stable','The horses are settling for the night.');return}
   if(!useEnergy(5))return;
-  player.busy={t:0,dur:1.2,done:()=>{h.groomed=state.day;state.stats.groom++;addCoins(3);addRep(2);addXp('husb',5)}};
+  player.busy={t:0,dur:1.2,done:()=>{h.groomed=state.day;state.stats.groom++;jobDone('stable');addCoins(stablePay(3));addRep(2);addXp('husb',5)}};
+}
+function kitchenOpen(){return hour()>=8&&hour()<24}
+function wash(){
+  if(!holds('kitchen')){notHired('greta','kitchen','Greta swats your hand. "Those are my dishes. You want to scrub them, you work for me."');return}
+  if(!kitchenOpen()){toast('The kitchen is closed. Greta opens it at 8 am.');return}
+  if(!useEnergy(3))return;
+  player.busy={t:0,dur:Math.max(.5,1-.06*(L('cook')-1)),done:()=>{state.stats.dishes=(state.stats.dishes||0)+1;jobDone('kitchen');addCoins(mult('kitchen',1));if(Math.random()<.34)addRep(1);addXp('cook',3)}};
+}
+function cookStew(){
+  if(!holds('kitchen')){notHired('greta','kitchen','Greta blocks the stove. "Nobody touches my pot but my cooks."');return}
+  if(tier('kitchen')<1){dialog('Stove','Greta shakes her ladle. "Scrubbers scrub. Cooks cook. Ask me for a promotion when you\'re ready."');return}
+  if(!kitchenOpen()){toast('The kitchen is closed. Greta opens it at 8 am.');return}
+  if(!useEnergy(6))return;
+  player.busy={t:0,dur:2,done:()=>{state.stats.stews=(state.stats.stews||0)+1;jobDone('kitchen');addCoins(mult('kitchen',4));addRep(1);addXp('cook',6);
+    if(tier('kitchen')>=2){state.energy=Math.min(state.maxE,state.energy+10);float('+10 energy','#8fd16a',player.x,player.y-30)}}};
 }
 const FISH=[{n:'Minnow',c:1,w:L=>50},{n:'Perch',c:3,w:L=>28+3*L},{n:'Silver trout',c:6,w:L=>8+5*L},{n:'Golden carp',c:15,w:L=>1+1.5*L}];
 function castLine(){
+  if(!holds('fish')){notHired('mae','fish','Old Mae taps her rod on the pier. "This is my fishing spot, dearie. I only share it with my helpers."');return}
   if(!useEnergy(5))return;
-  const t=findTarget();
   fishing={state:'wait',t:0,wait:rand(1.5,5),bx:player.x+DV[player.dir][0]*22,by:player.y-2+DV[player.dir][1]*22};
   sfx.splash();
 }
 function fishAct(){
   if(fishing.state==='wait'){toast('Too early! The line comes up empty.');fishing=null;addXp('fish',1);return}
   if(fishing.state==='bite'){
-    const Lv=L('fish');let tot=0;for(const f of FISH)tot+=f.w(Lv);let r=Math.random()*tot,got=FISH[0];for(const f of FISH){r-=f.w(Lv);if(r<0){got=f;break}}
-    fishing=null;state.stats.fish++;
-    toast(`Caught a ${got.n}! Mae buys it for ${got.c}c.`,got.c>=15?'#ffd45c':null);
-    addCoins(got.c);addXp('fish',4);if(got.c>=3)addRep(1);
+    const Lv=L('fish')+(tier('fish')>=2?3:0);let tot=0;for(const f of FISH)tot+=f.w(Lv);let r=Math.random()*tot,got=FISH[0];for(const f of FISH){r-=f.w(Lv);if(r<0){got=f;break}}
+    fishing=null;state.stats.fish++;jobDone('fish');
+    const pay=mult('fish',got.c);
+    toast(`Caught a ${got.n}! Mae buys it for ${pay}c.`,got.c>=15?'#ffd45c':null);
+    addCoins(pay);addXp('fish',4);if(got.c>=3)addRep(1);
   }
 }
-function talk(n){
-  if(n.id==='bram'){dialog(n.name,`"Need work? Lift a crate from my pile and carry it to the warehouse door, west along the road. ${2+Math.floor((L('str')-1)/2)} coins a crate, paid at the door."\n\nCosts 8 energy per crate. Raises Strength. Open 6 am to 6 pm.`)}
-  else if(n.id==='mae'){dialog(n.name,`"Stand on the pier and face the water. When the bobber dips and you see the "!", pull quick. I'll buy whatever you land."\n\nMinnow 1c, Perch 3c, Silver trout 6c, Golden carp 15c.\nCosts 5 energy per cast. Raises Fishing. Open day and night.`)}
-  else if(n.id==='odo'){dialog(n.name,`"My horses make more muck than I can shovel. ${1+Math.floor((L('husb')-1)/2)} coin a pile. Show me you know animals (Husbandry 2) and I'll pay 3 coins to groom each horse, once a day."\n\nMuck: 4 energy. Grooming: 5 energy. Raises Husbandry. Open 6 am to 8 pm.`)}
+function promoText(j){
+  const t=tier(j),J=JOBS[j],P=PEOPLE[J.boss];
+  if(t>=2)return {ok:false,max:true,text:`"You're the best ${J.titles[2].toLowerCase()} I've ever had. There's nowhere higher to go in my business."`};
+  const req=PROMO[t+1],s=state.jobs[j];
+  const c=[{t:`${SKILLS[J.skill]} level ${req.skill} (now ${L(J.skill)})`,ok:L(J.skill)>=req.skill},{t:`${req.done} tasks done in this job (now ${s.done})`,ok:s.done>=req.done},{t:`${req.hearts} hearts with ${P.name} (now ${hearts(J.boss)})`,ok:hearts(J.boss)>=req.hearts}];
+  return {ok:c.every(x=>x.ok),text:`Next title: ${J.titles[t+1]}. ${J.perks[t+1]}\n\n`+c.map(x=>(x.ok?'✔ ':'✘ ')+x.t).join('\n')};
+}
+function jobOptions(id,opts){
+  const P=PEOPLE[id],j=P.job,J=JOBS[j],back={label:'Back',fn:()=>talk(id)};
+  if(!holds(j)){
+    const full=state.held.length>=maxJobs();
+    opts.push({label:`Ask for work (${J.titles[tier(j)].toLowerCase()})`,fn:()=>{
+      if(full){const cur=state.held.map(h=>PEOPLE[JOBS[h].boss].name).join(' and ');dialog(P.full,`"I hear you already work for ${cur}. Nobody does two trades well. Quit there first, then come back."${state.rank<1?'\n\n(As a Freeman you could hold two jobs.)':''}`,[back]);return}
+      state.held.push(j);sfx.lvl();save();
+      dialog(`Hired: ${J.titles[tier(j)]}`,`${P.hire}\n\n${J.howto()}`,[{label:"Let's get to it"}]);
+    }});
+  } else {
+    opts.push({label:'How does the work go?',fn:()=>dialog(P.full,J.howto(),[back])});
+    opts.push({label:'Ask about a promotion',fn:()=>{
+      const pr=promoText(j);
+      if(pr.max){dialog(P.full,pr.text,[back]);return}
+      dialog(P.full,pr.text,[{label:`Accept the promotion to ${J.titles[tier(j)+1].toLowerCase()}`,disabled:!pr.ok,fn:()=>{state.jobs[j].tier++;sfx.lvl();setTimeout(sfx.lvl,400);addRep(2);save();
+        dialog(`Promoted: ${J.titles[tier(j)]}`,`${P.promo}\n\n${J.perks[tier(j)]}`,[{label:'Thank you'}])}},back]);
+    }});
+    opts.push({label:'Quit this job',fn:()=>dialog('Quit?',`Quit working for ${P.name}? You keep your title if you come back later.`,[{label:'Yes, quit',fn:()=>{state.held=state.held.filter(x=>x!==j);if(j==='haul'&&player.carry==='crate')player.carry=null;if(j==='wood'&&player.carry==='log')player.carry=null;save();dialog(P.full,P.quit)}},back])});
+  }
+}
+
+// ===================== people, friendship, gifts =====================
+const ITEMS={flowers:{n:'Wildflowers'},bread:{n:'Fresh bread',p:2},ale:{n:'Mug of ale',p:3},ribbon:{n:'Silk ribbon',p:5},cake:{n:'Honey cake',p:6},horseshoe:{n:'Lucky horseshoe'},bird:{n:'Whittled bird'}};
+function addItem(k,n=1){state.inv[k]=(state.inv[k]||0)+n}
+const invCount=()=>Object.values(state.inv).reduce((a,b)=>a+b,0);
+const PEOPLE={
+  bram:{name:'Bram',full:'Bram the Dockmaster',job:'haul',love:['ale'],like:['bread','cake'],hate:['flowers','ribbon'],
+    hire:'"Strong back? Good. Crates go from my pile to the warehouse door. Don\'t drop any."',promo:'"You\'ve earned it. Most quit in a week. You didn\'t."',quit:'"Pity. The crates won\'t carry themselves."',
+    greet:['Bram grunts. "Make it quick."','"Ah, you again. Good."','"There\'s my favourite pair of arms!"'],
+    lines:[["Barges come up from the coast twice a week. Every crate has to be somewhere by sundown.","Don't lift with your back. Lift with your legs. Your back's for complaining later.","I had a partner once. He ran off with a barge of salted herring. Still miss the herring."],
+      ["My father worked this dock, and his father before him. I'm the first who can read the manifests.","See the blue crates? Those go to the Reeve. Never ask what's in them.","You work harder than the last three hires combined. Don't let it go to your head."],
+      ["Some day I'll buy my own barge and name her after my mother. You could crew her, if you like.","The guild in the city listens when a dockmaster vouches for someone. I'd vouch for you.","Greta thinks I owe her eleven coins. It's nine. Don't tell her I told you."]],
+    react:{love:'"Ale! Now you\'re speaking my language."',like:'"That\'s kind of you. I\'ll have it with supper."',neutral:'"Huh. Thanks, I suppose."',hate:'"What am I supposed to do with this? I\'m a dockmaster."'}},
+  mae:{name:'Mae',full:'Old Mae',job:'fish',love:['cake'],like:['flowers','bread'],hate:['ale'],
+    hire:'"Patient hands? We\'ll see. Here\'s a spare rod. Don\'t lose it, it was my husband\'s."',promo:'"You read the water like you were born on it. Proper fisher now."',quit:'"Off you go then. The fish will miss you. I might too."',
+    greet:['Mae squints at you. "Hm?"','"Sit a while. The fish aren\'t going anywhere."','"There\'s my sweet one. Come, sit."'],
+    lines:[["The river gives and the river takes. Mostly it takes my bait.","Don't stomp on the pier. Fish have ears, you know.","I've fished here fifty years. Caught a golden carp once. Nobody believes me."],
+      ["My husband built this pier. Every plank. It creaks like he used to.","Perch bite at dawn, trout at dusk. Minnows bite whenever they like, cheeky things.","You've got patient hands. That's rarer than you'd think."],
+      ["When I'm gone, I want you to have my good rod. The one with the brass reel.","I was a lady's maid once, in the castle up north. I left. Never regretted it.","You remind me of my daughter. She went to sea. Writes every spring."]],
+    react:{love:'"Honey cake! Oh, you remembered my sweet tooth."',like:'"How lovely. Thank you, dear."',neutral:'"A gift for an old woman? Thank you."',hate:'"Ale? I gave that up when my husband passed. Take it away, dear."'}},
+  odo:{name:'Odo',full:'Odo the Stablemaster',job:'stable',love:['horseshoe'],like:['ale','bread'],hate:['ribbon'],
+    hire:'"Here\'s a shovel. The horses do their part. You do yours."',promo:'"The horses trust you now. So do I. Grab a brush."',quit:'"Hm. The horses will notice you\'re gone."',
+    greet:["Odo doesn't look up from the hoof he's cleaning.",'"Morning. The grey\'s in a mood."','"Good, you\'re here. The horses missed you."'],
+    lines:[["Horses are honest. They kick you when they mean it.","The brown one's Chestnut. The grey's Mist. The black one won't tell me his name.","Don't walk behind a horse unless you want to see the sky."],
+      ["I grew up on a farm three valleys over. Came here with one horse. Now I keep twelve, counting the Reeve's.","Mist was a knight's horse once. Threw him in a tourney. Smart horse.","You've got a calm way about you. The animals notice."],
+      ["Some day I'll breed warhorses, the kind lords pay a fortune for. You'll be my partner.","My wife passed three winters back. The horses got me through it.","If you ever need a horse, you ask me first. Not the market."]],
+    react:{love:'"A lucky horseshoe! I\'ll nail it over the stable door."',like:'"Much obliged."',neutral:'"Thanks."',hate:'"A ribbon? What would I do with a ribbon? ...Don\'t answer that."'}},
+  hew:{name:'Hew',full:'Hew the Woodcutter',job:'wood',love:['bird'],like:['ale','cake'],hate:['flowers'],
+    hire:'"Axe. Trees. Woodpile. Questions?" He doesn\'t wait for any.',promo:'"Good work." He nods twice, which is a lot for Hew.',quit:'"Hm."',
+    greet:['Hew leans on his axe and says nothing.','"Hm. You."','"Friend. Sit on a stump."'],
+    lines:[["Trees.","Take one log per tree per day. Let them rest.","Wood is honest work. Quiet, too."],
+      ["I don't talk much. The trees don't mind.","Oak burns long. Pine burns bright. Birch burns while you watch.","Found an old sword in a stump once. Gave it to the Reeve. Should've kept it."],
+      ["I carve birds in the evenings. Every one is a bird I've seen. I've seen a lot of birds.","My brother is a forester for a lord in the east. Says there's always work for a good axe.","You're alright. I don't say that."]],
+    react:{love:'"A whittled bird. ...It\'s a wren. Good eye."',like:'"Thanks."',neutral:'"Hm."',hate:'"Flowers. They\'ll die. Like everything."'}},
+  greta:{name:'Greta',full:'Greta the Innkeeper',job:'kitchen',love:['ribbon'],like:['flowers','cake'],hate:['bread'],
+    hire:'"An apron for you. Dishes first. Everybody starts with dishes. I started with dishes."',promo:'"You\'ve a feel for it. Go on, the stove is yours. Don\'t burn my pot."',quit:'"Your apron stays on the hook, in case you come back."',
+    greet:['Greta wipes a mug. "Room, food, or trouble?"','"Ah, my favourite customer. Mostly."','"Sit, sit! I saved you the good corner."'],
+    lines:[["No fighting, no singing after midnight, no goats.","The Heron has stood a hundred years. The ceiling beams are older than the village.","I hear everything that's said in this room. Everything."],
+      ["Bram owes me eleven coins. Don't tell him I told you.","The stew's secret is the bones. I boil them all day.","Tilda has her eye on somebody in this village. Not saying who."],
+      ["I was going to be a singer in the city. Then my mother left me this place. No regrets. Some regrets.","If you ever want a tavern of your own, I'll teach you the trade. All of it.","You're family here now. Family eats free on feast days."]],
+    react:{love:'"A silk ribbon! It matches my good apron. Oh, you."',like:'"Aren\'t you sweet."',neutral:'"Thank you, love."',hate:'"Bread? You\'re bringing bread to a baker? Bold."'}},
+  hollis:{name:'Hollis',full:'Reeve Hollis',love:['cake'],like:['bird','ribbon'],hate:['ale'],
+    greet:['The Reeve looks over his spectacles. "Yes?"','"Ah. Do sit."','"My friend. Good to see you."'],
+    lines:[["Every coin in this village passes through my ledger, one way or another.","The lord upriver collects his taxes at harvest. He gets every penny, and not a penny more.","Order is what keeps a village from becoming a mob."],
+      ["I was a peasant once. Did you know that? A long time ago.","The old castle north of here has had no lord for thirty years. Somebody will claim it.","Reputation is a currency too. You spend it and you earn it."],
+      ["I see something of my younger self in you. Ambition, and fewer manners.","When you're ready to rise further, the guilds will want a letter. I'll write it.","Between us, the lord upriver is a fool. People like you and me keep this place running."]],
+    react:{love:'"Honey cake. My one weakness. How did you know?"',like:'"A thoughtful gesture. Noted in my ledger."',neutral:'"Hm. Thank you."',hate:'"Ale? In my hall? Take that outside."'}},
+  tilda:{name:'Tilda',full:'Tilda',love:['flowers'],like:['ribbon','cake'],hate:['horseshoe'],
+    greet:['Tilda smiles politely.','"Oh! Hello again."','"There you are! I was hoping I\'d see you."'],
+    lines:[["I sell flowers at the market in the city when I can get a ride on a barge.","Have you met Hew? He's very... quiet.","The Reeve counts every coin twice. Some say three times."],
+      ["I'm saving to open a little shop. Ribbons, lace, pretty things.","My mother says I talk too much. I say she listens too little.","Greta's stew is the best thing in this village. Don't tell Mae I said that."],
+      ["Can I tell you a secret? I think Hew is rather handsome.","When you're a lord someday, you'll still come and talk to me, won't you?","You're the best friend I've made since I came here."]],
+    react:{love:'"Wildflowers! I\'ll press them in my book."',like:'"Oh, that\'s lovely!"',neutral:'"Thank you!"',hate:'"A... horseshoe? Thank you? I think?"'}},
+  pell:{name:'Pell',full:'Pell',love:['bird'],like:['ale','bread'],hate:['ribbon'],
+    greet:['Pell nods. "Alright?"','"Hey! Got a minute?"','"My friend! Sit down, I have news."'],
+    lines:[["A Freeman can join a guild. A peasant can only watch.","Bram pays fair. His back pays the rest.","I'm going to be a knight someday. Don't laugh."],
+      ["I've been practising with a broom handle. Watch. ...Okay, don't watch.","There's a tourney in the city every summer. Anyone with a horse and armour can enter.","Old Mae once caught a golden carp. Or so she says."],
+      ["If you become a knight before me, I want to be your squire. Deal?","My father was a soldier. He fell at the river crossing. I barely remember him.","I'd follow you anywhere. Well. Most places."]],
+    react:{love:'"You whittled this? It\'s brilliant! It\'s going on my windowsill."',like:'"Cheers, friend."',neutral:'"Oh. Thanks."',hate:'"A ribbon? Is this a joke? It\'s a joke, right?"'}},
+};
+const rel=id=>state.rel[id]||(state.rel[id]={pts:0,chat:0,gift:0,li:0});
+const hearts=id=>Math.min(10,Math.floor(rel(id).pts/10));
+const relTier=id=>{const h=hearts(id);return h<3?0:h<6?1:2};
+function addFriend(id,n){
+  const before=hearts(id),r=rel(id);r.pts=clamp(r.pts+n,0,100);const after=hearts(id);
+  if(n>0)float(`+${n} ♥`,'#ff8fa8',player.x,player.y-30);
+  if(after>before){toast(`${PEOPLE[id].name}: ${after} heart${after>1?'s':''}!`,'#ff8fa8');if(after===5){addRep(2);toast(`${PEOPLE[id].name} counts you as a true friend.`,'#ff8fa8')}}
+}
+function talk(id){
+  const P=PEOPLE[id],r=rel(id),h=hearts(id),opts=[];
+  opts.push({label:r.chat===state.day?'Chat (you already talked today)':'Chat',fn:()=>chat(id)});
+  opts.push({label:r.gift===state.day?'Give a gift (already gave one today)':`Give a gift${invCount()?'':' (you have nothing to give)'}`,disabled:!invCount()||r.gift===state.day,fn:()=>giftMenu(id)});
+  if(P.job)jobOptions(id,opts);
+  if(id==='greta')opts.push({label:'Rooms, food and goods',fn:innMenu});
+  if(id==='hollis')opts.push({label:'Ask about becoming a Freeman',fn:hallMenu});
+  opts.push({label:'Goodbye'});
+  const job=P.job&&holds(P.job)?`\nYou work here as ${JOBS[P.job].titles[tier(P.job)].toLowerCase()}.`:'';
+  dialog(`${P.full}  ♥ ${h}/10`,P.greet[relTier(id)]+job,opts);
+}
+function chat(id){
+  const P=PEOPLE[id],r=rel(id),lines=P.lines[relTier(id)],line=lines[r.li%lines.length];r.li++;
+  const first=r.chat!==state.day;r.chat=state.day;
+  if(first)addFriend(id,3);
+  dialog(P.full,`"${line}"`+(first?'':'\n\n(You already chatted today, so this won\'t build friendship.)'),[{label:'Back',fn:()=>talk(id)},{label:'Goodbye'}]);
+}
+function giftMenu(id){
+  const opts=Object.entries(state.inv).filter(([k,n])=>n>0).map(([k,n])=>({label:`${ITEMS[k].n} (you have ${n})`,fn:()=>give(id,k)}));
+  opts.push({label:'Back',fn:()=>talk(id)});
+  dialog(`Give ${PEOPLE[id].name} a gift`,'One gift a day per person. Everyone has things they love and things they hate.',opts);
+}
+function give(id,k){
+  const P=PEOPLE[id],r=rel(id);state.inv[k]--;if(!state.inv[k])delete state.inv[k];r.gift=state.day;
+  const kind=P.love.includes(k)?'love':P.like.includes(k)?'like':P.hate.includes(k)?'hate':'neutral';
+  const pts={love:10,like:5,neutral:2,hate:-5}[kind];
+  if(pts<0){r.pts=Math.max(0,r.pts+pts);float(`${pts} ♥`,'#e5604d',player.x,player.y-30);sfx.bad()}else{addFriend(id,pts);sfx.coin()}
+  if(kind==='love'||kind==='hate'){r.known=r.known||{};r.known[k]=kind}
+  dialog(P.full,P.react[kind]+`\n\n(${({love:'They loved it!',like:'They liked it.',neutral:'They thought it was fine.',hate:'They hated it.'})[kind]})`,[{label:'Back',fn:()=>talk(id)},{label:'Goodbye'}]);
+  save();
+}
+function goodsMenu(){
+  const opts=['bread','ale','ribbon','cake'].map(k=>({label:`${ITEMS[k].n}, ${ITEMS[k].p}c (you have ${state.inv[k]||0})`,disabled:state.coins<ITEMS[k].p,fn:()=>{state.coins-=ITEMS[k].p;addItem(k);sfx.coin();goodsMenu()}}));
+  opts.push({label:'Back',fn:innMenu});
+  dialog('Goods to carry','Things to give as gifts. Greta keeps a shelf of them behind the counter.',opts);
 }
 function well(){if(state.wellDay===state.day){toast('The water is cold and clear, but you are not thirsty.');return}state.wellDay=state.day;state.energy=Math.min(state.maxE,state.energy+10);float('+10 energy','#8fd16a');sfx.ui()}
 function board(){dialog('Notice board','By order of the Reeve:\n\nAny Peasant of this village may swear the Freeman\'s oath and pay the fee, provided they\n• keep a rented room (a fixed address),\n• hold a reputation of 25 or better,\n• have mastered one trade skill to level 3,\n• and pay 40 coins to the Reeve.\n\nFreemen may own property, join guilds and bear witness. Peasants may not.')}
 function innMenu(){
   const r=state.room;
-  dialog('The Tipsy Heron',`The innkeeper wipes a mug. "${r>0?`Your room's paid for ${r} more night${r>1?'s':''}.`:'Rooms are 8 coins a week. Cleaner than straw, I promise.'}"\n\nYou have ${state.coins}c and ${Math.round(state.energy)}/${state.maxE} energy.`,[
+  dialog('The Tipsy Heron',`Greta wipes a mug. "${r>0?`Your room's paid for ${r} more night${r>1?'s':''}.`:'Rooms are 8 coins a week. Cleaner than straw, I promise.'}"\n\nYou have ${state.coins}c and ${Math.round(state.energy)}/${state.maxE} energy.`,[
     {label:`Rent a room for ${ROOM.nights} nights (${ROOM.cost}c)`,disabled:state.coins<ROOM.cost,fn:()=>{state.coins-=ROOM.cost;state.room+=ROOM.nights;toast(`Room rented: ${state.room} nights. Sleep here for full energy.`,'#8fd16a');sfx.coin();save()}},
     {label:'Buy bread, +25 energy (2c)',disabled:state.coins<2,fn:()=>{state.coins-=2;state.energy=Math.min(state.maxE,state.energy+25);float('+25 energy','#8fd16a')}},
     {label:'Buy hot stew, +60 energy (5c)',disabled:state.coins<5,fn:()=>{state.coins-=5;state.energy=Math.min(state.maxE,state.energy+60);float('+60 energy','#8fd16a')}},
+    {label:'Buy goods to carry (gifts)',fn:goodsMenu},
     {label:'Go up to your room',disabled:r<=0,fn:goRoom},
-    {label:'Leave'}]);
+    {label:'Back',fn:()=>talk('greta')}]);
 }
 function shackMenu(){dialog('Your lean-to','A pile of straw under a leaky roof. It is free, and it is yours (sort of).\n\nSleeping here restores you to 60% energy. A rented room at the inn restores 100%.',[{label:'Sleep until morning',fn:()=>sleep('straw')},{label:'Not yet'}])}
 function hallMenu(){
@@ -407,7 +597,7 @@ function checks(){
 function rankUp(){
   state.coins-=FREEMAN.fee;state.rank=1;state.maxE+=10;state.energy=state.maxE;save();sfx.lvl();setTimeout(sfx.lvl,450);
   const b=$('banner');b.innerHTML='You are a Freeman<small>Peasant → Freeman</small>';b.style.opacity=1;setTimeout(()=>b.style.opacity=0,3500);
-  setTimeout(()=>dialog('A Freeman of the village',`Reeve Hollis stamps the ledger. You are no longer nobody.\n\nPerk: +10 max energy.\n\nThis is the end of the prototype. Next on the road: guild careers (Merchant, Craftsman, Adventurer, Scholar, Farmer), buying property, and the climb to Guildsman, Burgher, Knight, Lord and Noble.\n\nIt took you ${state.day} day${state.day>1?'s':''}. You can keep playing.`),1200);
+  setTimeout(()=>dialog('A Freeman of the village',`Reeve Hollis stamps the ledger. You are no longer nobody.\n\nPerks: +10 max energy, and you may now hold two jobs at once.\n\nThis is the end of the prototype. Next on the road: guild careers (Merchant, Craftsman, Adventurer, Scholar, Farmer), buying property, and the climb to Guildsman, Burgher, Knight, Lord and Noble.\n\nIt took you ${state.day} day${state.day>1?'s':''}. You can keep playing.`),1200);
 }
 function sleep(hid,passedOut){
   if(hid==='room'&&state.room<=0)hid='shack';
@@ -421,7 +611,7 @@ function sleep(hid,passedOut){
   else{state.energy=Math.min(state.maxE,Math.max(state.energy,Math.round(state.maxE*q))+cf);
     enterScene(hid);
     dialog(`Day ${state.day}`,`${q>=1?'You wake rested in a real bed.':q>=.8?'You wake warm under a wool blanket.':q>=.6?'You wake with straw in your hair.':'You wake stiff from sleeping on the floor.'}${cf?` Your cozy home gives +${cf} energy.`:''} Energy ${Math.round(state.energy)}/${state.maxE}.${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out. Your things in it are kept safe for when you rent again.':''}`);}
-  muck=[];for(let i=0;i<4;i++)spawnMuck();lastMuck=state.time;save();
+  muck=[];for(let i=0;i<4;i++)spawnMuck();lastMuck=state.time;pickedToday=new Set();save();
 }
 function doorSpot(x,y){return{x:x*T+8,y:(y+1)*T+10}}
 function spawnMuck(){if(muck.length>=6)return;for(let k=0;k<20;k++){const x=rand(3*16+4,12*16-6),y=rand(8*16+6,13*16-4);if(Math.hypot(x-player.x,y-player.y)>20&&!muck.some(m=>Math.hypot(m.x-x,m.y-y)<14)){muck.push({x,y,s:Math.random()});return}}}
@@ -450,7 +640,8 @@ const FLOORT={plank:TILE.plank,
 const npcC={keeper:{skin:'#f1c9a0',hair:'#8a2f1c',shirt:'#e8e0d0',pants:'#4a3a2a'},farmer:{skin:'#a8714a',hair:'#3a3a3a',shirt:'#7a8a4a',pants:'#3c3226',hat:'#c7a24f'},reeve:{skin:'#d9a77c',hair:'#cfcfcf',shirt:'#3f5f9a',pants:'#2a2a3a',beard:1},clerk:{skin:'#f1c9a0',hair:'#6b3d1f',shirt:'#8a6a4a',pants:'#3c3226'}};
 const SCENES={
   inn:{name:'The Tipsy Heron',w:13,h:8,door:6,out:[19,8],floor:'plank',wall:'#d8c49a',fixed:[
-    {k:'counter',x:2,y:3,w:5,h:1,act:()=>innMenu(),label:'Talk to the innkeeper'},
+    {k:'counter',x:2,y:3,w:5,h:1,act:()=>talk('greta'),label:'Talk to Greta (innkeeper)'},
+    {k:'tub',x:1,y:4,act:()=>wash(),label:'Wash dishes'},{k:'stove',x:1,y:6,act:()=>cookStew(),label:'Cook stew'},
     {k:'npc',x:4,y:2,c:npcC.keeper,dir:0},
     {k:'barrel',x:1,y:2},{k:'barrel',x:7,y:2},
     {k:'fire',x:8,y:1,w:2,h:1,wall:1,light:1},{k:'window',x:4,y:1,wall:1},
@@ -459,7 +650,7 @@ const SCENES={
     {k:'npc',x:4,y:5,c:npcC.farmer,dir:2,act:()=>dialog('A tired farmer',pick(['"Rented rooms come bare. Folk fill them with whatever they can afford."','"A wool bed is worth every coin. Straw bites."','"Old Mae\'s stew is better than the inn\'s. Don\'t tell the innkeeper."'])),label:'Talk to a tired farmer'},
     {k:'stairs',x:11,y:2,act:()=>goRoom(),label:'Stairs to the guest rooms'}]},
   hall:{name:"Reeve's Hall",w:9,h:7,door:4,out:[31,8],floor:'stone',wall:'#c9c0ae',fixed:[
-    {k:'desk',x:3,y:3,w:3,h:1,act:()=>hallMenu(),label:'Speak with Reeve Hollis'},
+    {k:'desk',x:3,y:3,w:3,h:1,act:()=>talk('hollis'),label:'Talk to Reeve Hollis'},
     {k:'npc',x:4,y:2,c:npcC.reeve,dir:0},
     {k:'shelf',x:1,y:2},{k:'shelf',x:7,y:2},{k:'banner',x:2,y:1,wall:1},{k:'banner',x:6,y:1,wall:1}]},
   ware:{name:'Warehouse',w:10,h:7,door:3,out:[7,20],floor:'dirt',wall:'#a08a6a',fixed:[
@@ -473,6 +664,7 @@ const SCENES={
     {k:'wardrobe',x:1,y:2,act:()=>decorMenu('room'),label:'Decorate your room'},{k:'window',x:4,y:1,wall:1}]},
 };
 for(const s of Object.values(SCENES))for(const o of s.fixed){o.w=o.w||1;o.h=o.h||1}
+function defaultJobs(){const o={};for(const k of ['haul','fish','stable','wood','kitchen'])o[k]={tier:0,done:0};return o}
 function defaultHomes(){return {shack:{wall:0,floor:0,items:[{id:'straw',x:5,y:2}]},room:{wall:1,floor:1,items:[]}}}
 let scene=null, placing=null;
 const homeOf=s=>s&&s.home?state.homes[s.home]:null;
@@ -503,7 +695,7 @@ function exitScene(){
   scene=null;state.scene=null;const p=doorSpot(s.out[0],s.out[1]);player.x=p.x;player.y=p.y;player.dir=0;
   beep([262,330],.06,'triangle',.05);save();
 }
-function goRoom(){if(state.room>0)enterScene('room');else dialog('Stairs','The innkeeper clears their throat. "Rooms are for paying guests. 8 coins a week, at the counter."')}
+function goRoom(){if(state.room>0)enterScene('room');else dialog('Stairs','Greta clears her throat. "Rooms are for paying guests. 8 coins a week, at the counter."')}
 function interInside(){
   const s=scene,list=[],h=homeOf(s);
   for(const o of s.fixed)if(o.act)list.push({r:tileRect(o.x,o.y,o.w,o.h),label:o.label,act:o.act});
@@ -610,6 +802,8 @@ function drawFixed(o,X,Y,dark){
     case 'window':{px(g,X+3,Y+2,10,10,'#5e3c1e');px(g,X+4,Y+3,8,8,dark>.2?'#1d2a4a':'#9cc8e8');px(g,X+7,Y+3,1,8,'#5e3c1e');px(g,X+4,Y+6,8,1,'#5e3c1e');px(g,X+2,Y+12,12,2,'#6e4626');break}
     case 'stairs':px(g,X,Y-14,16,30,'#4a3020');for(let i=0;i<6;i++)px(g,X+1,Y-13+i*5,14,3,'#8a5a32');px(g,X+14,Y-14,2,30,'#3e2814');break;
     case 'toolbox':px(g,X+2,Y+14,12,2,'#00000040');px(g,X+2,Y+7,12,8,'#8a5a2a');px(g,X+2,Y+7,12,1,'#a4723f');px(g,X+5,Y+4,6,1,'#4a4a50');px(g,X+5,Y+4,1,3,'#4a4a50');px(g,X+10,Y+4,1,3,'#4a4a50');px(g,X+3,Y+5,5,2,'#9a9aa0');px(g,X+9,Y+10,3,2,'#d8b65a');break;
+    case 'tub':px(g,X+1,Y+5,14,10,'#8a5a2a');px(g,X+1,Y+5,14,2,'#a4723f');px(g,X+2,Y+7,12,4,'#7fa8c8');px(g,X+3,Y+6,4,2,'#e8e0d0');px(g,X+8,Y+7,3,2,'#e8e0d0');px(g,X+1,Y+10,14,1,'#4a4a50');break;
+    case 'stove':{px(g,X+1,Y+3,14,13,'#3a3a40');px(g,X+1,Y+3,14,2,'#5a5a60');px(g,X+4,Y+9,8,5,'#1a1210');const f=Math.floor(now*9)%2;px(g,X+5,Y+11-f,6,3+f,'#e5604d');px(g,X+6,Y+12,4,2,'#ffd45c');px(g,X+3,Y-2,10,6,'#5a4a40');px(g,X+4,Y-3,8,2,'#7a6a5a');const st=(now*6)%8;px(g,X+7,Y-6-st,2,2,`rgba(230,230,230,${.6-st/14})`);break}
     case 'wardrobe':px(g,X+1,Y-12,14,27,'#7a4a28');px(g,X+1,Y-12,14,2,'#9a6a3c');px(g,X+8,Y-9,1,23,'#4a3020');px(g,X+6,Y,1,2,'#ffd45c');px(g,X+9,Y,1,2,'#ffd45c');px(g,X+1,Y+15,14,1,'#00000040');break;
   }
 }
@@ -708,6 +902,9 @@ function ledger(){
   const el=document.createElement('div');
   el.innerHTML=`<div>${RANKS[state.rank]} · ${bg.name}</div><div style="opacity:.8;margin-bottom:.4em">${bg.perk}</div>`+
     Object.keys(SKILLS).map(k=>{const l=L(k),cur=XP[l-1]??0,nx=XP[l];const pct=nx?((state.xp[k]-cur)/(nx-cur)*100):100;return `<div class="sk"><span>${SKILLS[k]}</span><b>Lv ${l}</b><div class="bar"><i style="width:${pct}%"></i></div></div>`}).join('')+
+    `<div style="margin-top:.5em"><b>Jobs</b><br>${Object.keys(JOBS).map(j=>`${PEOPLE[JOBS[j].boss].name}: ${JOBS[j].titles[tier(j)]}${holds(j)?' (current)':''}, ${state.jobs[j].done} tasks`).join('<br>')}</div>`+
+    `<div style="margin-top:.5em"><b>Friends</b><br>${Object.keys(PEOPLE).map(id=>{const k=rel(id).known||{};const lv=Object.keys(k).filter(x=>k[x]==='love').map(x=>ITEMS[x].n.toLowerCase());return `${PEOPLE[id].name} ♥ ${hearts(id)}${lv.length?` · loves ${lv.join(', ')}`:''}`}).join('<br>')}</div>`+
+    `<div style="margin-top:.5em"><b>Bag</b><br>${invCount()?Object.entries(state.inv).map(([k,n])=>`${ITEMS[k].n} x${n}`).join(', '):'Empty. Buy goods from Greta, pick wildflowers, or find things while working.'}</div>`+
     `<div style="margin-top:.5em;opacity:.85">Crates hauled ${state.stats.crates} · Fish caught ${state.stats.fish} · Muck shoveled ${state.stats.muck} · Horses groomed ${state.stats.groom}</div>`+
     `<div style="margin-top:.5em;opacity:.7">Move: WASD or arrows. Use: E or Space. Book: L or Tab.</div>`;
   dialog(state.name,el,[{label:'Close'},{label:'Start a new life (erases this save)',fn:()=>dialog('Start over?','This erases your current life.',[{label:'Yes, start over',fn:()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}location.reload()}},{label:'No'}])}]);
@@ -830,6 +1027,7 @@ function drawProp(p,sx,sy,dark){
   if(p.k==='crates'){drawCrate(ctx,sx,sy+2,14);drawCrate(ctx,sx+3,sy-8,11)}
   if(p.k==='well'){px(ctx,sx+1,sy+5,14,10,'#8a8a90');px(ctx,sx+1,sy+5,14,2,'#a8a8b0');px(ctx,sx+4,sy+7,8,4,'#1d3550');px(ctx,sx+2,sy-6,1,12,'#5e3c1e');px(ctx,sx+13,sy-6,1,12,'#5e3c1e');px(ctx,sx,sy-9,16,4,'#8a4a2a');px(ctx,sx+7,sy-5,2,5,'#a47a4a')}
   if(p.k==='lamp'){px(ctx,sx+7,sy+2,2,13,'#3e2814');px(ctx,sx+5,sy-2,6,5,'#2a1d14');px(ctx,sx+6,sy-1,4,3,dark>.15?'#ffe08a':'#7a6a4a');px(ctx,sx+5,sy+14,6,2,'#00000040')}
+  if(p.k==='logs'){for(const [lx,ly] of [[1,9],[6,9],[11,9],[3.5,4],[8.5,4],[6,-1]]){px(ctx,sx+lx,sy+ly,5,5,'#7a4a28');px(ctx,sx+lx+1,sy+ly+1,3,3,'#d8b07a');px(ctx,sx+lx+2,sy+ly+2,1,1,'#9a6a3c')}px(ctx,sx,sy+14,16,2,'#00000040');px(ctx,sx+13,sy+2,1,8,'#6b4426');px(ctx,sx+11,sy+1,5,3,'#9a9aa0')}
   if(p.k==='barrel'){px(ctx,sx+3,sy+2,10,13,'#8a5a2a');px(ctx,sx+3,sy+4,10,1,'#4a4a50');px(ctx,sx+3,sy+11,10,1,'#4a4a50');px(ctx,sx+3,sy+2,10,1,'#a47a4a')}
   if(p.k==='board'){px(ctx,sx+2,sy+6,1,9,'#5e3c1e');px(ctx,sx+13,sy+6,1,9,'#5e3c1e');px(ctx,sx,sy-2,16,10,'#8a5a2a');px(ctx,sx+1,sy-1,14,8,'#c9a56b');px(ctx,sx+3,sy,4,5,'#f0e6d0');px(ctx,sx+9,sy+1,4,4,'#f0e6d0');px(ctx,sx+4,sy+1,2,1,'#b8453a')}
 }
@@ -847,7 +1045,7 @@ function render(){
     px(ctx,X-1,Y-1+dip,3,3,'#e5604d');px(ctx,X-1,Y-1+dip,3,1,'#fff');if(fishing.state==='bite'){const r=(fishing.t*20)%8;ctx.strokeStyle='#cfe8f5';ctx.strokeRect(X-2-r,Y-r/2,4+r*2,2+r)}}
   // sorted objects
   const objs=[];
-  for(const t of trees)objs.push({y:t.y*T+15,d:()=>ctx.drawImage(TREE[t.v],t.x*T-4-ox,t.y*T+16-32-oy)});
+  for(const t of trees)objs.push({y:t.y*T+15,d:()=>{ctx.drawImage(TREE[t.v],t.x*T-4-ox,t.y*T+16-32-oy);if(state&&t.chopDay===state.day){px(ctx,t.x*T+6-ox,t.y*T+10-oy,4,3,'#d8b07a');px(ctx,t.x*T+3-ox,t.y*T+15-oy,2,1,'#d8b07a');px(ctx,t.x*T+11-ox,t.y*T+14-oy,2,1,'#d8b07a')}}});
   for(const b of buildings)objs.push({y:(b.y+b.h)*T-1,d:()=>drawBuilding(b,ox,oy,dark)});
   for(const f of fence){const x=f%MW,y=Math.floor(f/MW);objs.push({y:y*T+14,d:()=>drawFence(x,y,x*T-ox,y*T-oy)})}
   for(const p of props)objs.push({y:p.y*T+15,d:()=>drawProp(p,p.x*T-ox,p.y*T-oy,dark)});
@@ -891,10 +1089,10 @@ function hud(){
   const t=findTarget();
   const h=`<div class="nm">${state.name}</div><div class="row"><span class="rk">${RANKS[state.rank]}</span><span>${state.coins}c</span></div>
   <div class="row"><span>Energy</span><span>${e}/${state.maxE}</span></div><div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>
-  <div class="row" style="font-size:.85em;opacity:.85"><span>Str ${L('str')}</span><span>Fish ${L('fish')}</span><span>Husb ${L('husb')}</span><span>Rep ${state.rep}</span></div>`;
+  <div class="row" style="font-size:.85em;opacity:.9"><span>Job: ${state.held.length?state.held.map(j=>JOBS[j].titles[tier(j)]).join(', '):'none yet'}</span><span>Rep ${state.rep}</span></div>`;
   if(h!==hudCache){$('hud').innerHTML=h;hudCache=h}
   $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day}${state.room>0?` · Room ${state.room}n`:''}${scene?`<br>${scene.name}${scene.home?` · Comfort ${comfort(scene.home)}`:''}`:''}`;
-  const g=state.rank>=1?`<h3>Freeman reached</h3><div>Next rank, Guildsman, comes in a later build.</div>`:`<h3>Goal: become a Freeman</h3>`+checks().map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then visit the Reeve's Hall (8 am to 6 pm)</div>`;
+  const g=state.rank>=1?`<h3>Freeman reached</h3><div>Next rank, Guildsman, comes in a later build.</div>`:`<h3>Goal: become a Freeman</h3>`+(state.held.length?'':`<div class="no" style="color:#ffd45c">Find work: talk to Bram, Mae, Odo, Hew or Greta</div>`)+checks().map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then visit the Reeve's Hall (8 am to 6 pm)</div>`;
   if($('goal').dataset.h!==g){$('goal').innerHTML=g;$('goal').dataset.h=g}
   const pr=$('prompt');
   let ptxt='';
@@ -913,13 +1111,14 @@ $('bStart').onclick=()=>begin(pendingLife,null);
 $('bCont').onclick=()=>begin(existing.state,existing);
 function begin(s,saved){
   if(!s.homes)s.homes=defaultHomes();if(!s.store)s.store={};
+  s.xp.wood=s.xp.wood||0;s.xp.cook=s.xp.cook||0;if(!s.held)s.held=[];if(!s.jobs)s.jobs=defaultJobs();if(!s.rel)s.rel={};if(!s.inv)s.inv={};if(player.carry===true)player.carry=null;
   state=s;scene=s.scene&&SCENES[s.scene]?SCENES[s.scene]:null;if(!scene)s.scene=null;player.x=s.x;player.y=s.y;player.dir=s.dir||0;
   if(saved&&saved.horses)saved.horses.forEach((g,i)=>{if(horses[i])horses[i].groomed=g});
   prevHour=Math.floor(hour());lastMuck=state.time;muck=[];for(let i=0;i<4;i++)spawnMuck();
   $('title').hidden=true;for(const id of ['hud','clock','goal'])$(id).hidden=false;
   started=true;paused=false;sfx.lvl();save();
   if(!state.seenHelp){state.seenHelp=true;const bg=BACKGROUNDS.find(b=>b.id===state.bg);
-    dialog(`Day 1: ${state.name}`,`${bg.story}\n\nYou own 3 coins, a straw bed in a lean-to, and nothing else. Work odd jobs to earn coins and build skills:\n\n• Haul crates at the docks (southeast) for Bram.\n• Fish off the pier and sell to Old Mae.\n• Muck out Odo's stable (northwest).\n\nEvery job costs energy. Eat at the inn and sleep before 2 am. You can walk into buildings, and decorate your lean-to with the toolbox inside it. Your goal panel shows how to rise from Peasant to Freeman.\n\nMove with WASD or arrows, use things with E or Space, open your book with L.`,[{label:"Let's work"}])}
+    dialog(`Day 1: ${state.name}`,`${bg.story}\n\nYou own 3 coins, a straw bed in a lean-to, and nothing else. Talk to people to find work. You can hold one job at a time:\n\n• Bram hires crate haulers at the docks (southeast).\n• Old Mae takes on fishing helpers at the pier.\n• Odo needs a muck shoveler at the stable (northwest).\n• Hew the woodcutter works by the east woods.\n• Greta needs a dish scrubber in the inn kitchen.\n\nWork hard, befriend your boss and ask for a promotion. Chat with people every day and give gifts to build friendships.\n\nEvery job costs energy. Eat at the inn and sleep before 2 am. You can walk into buildings, and decorate your lean-to with the toolbox inside it. Your goal panel shows how to rise from Peasant to Freeman.\n\nMove with WASD or arrows, use things with E or Space, open your book with L.`,[{label:"Let's work"}])}
 }
 
 // ===================== loop =====================
