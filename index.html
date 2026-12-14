@@ -98,7 +98,7 @@ button:focus-visible{outline:.15em solid var(--gold)}
 // ===================== setup =====================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
-const VW = 384, VH = 216, T = 16, MW = 40, MH = 30;
+const VW = 384, VH = 216, T = 16, MW = 64, MH = 30;
 const $ = id => document.getElementById(id);
 const SAVE_KEY = 'nobody-to-noble-save-v1';
 
@@ -111,7 +111,7 @@ function mk(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=
 function px(g,x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
 
 // ===================== tiles =====================
-const GR=0, PA=1, WA=2, PL=3, SA=4, FLW=5;
+const GR=0, PA=1, WA=2, PL=3, SA=4, FLW=5, TL=6;
 const ground = new Uint8Array(MW*MH), solid = new Uint8Array(MW*MH), variant = new Uint8Array(MW*MH);
 const gi = (x,y) => y*MW + x;
 const inMap = (x,y) => x>=0 && y>=0 && x<MW && y<MH;
@@ -162,6 +162,7 @@ fill(19,9,2,13,PA);   // north-south road
 fill(5,21,18,2,PA);   // warehouse road
 fill(31,9,1,1,PA); fill(15,16,4,1,PA);
 fill(23,21,12,4,PL); fill(30,25,2,4,PL); // dock + pier
+fill(40,10,24,2,PA); fill(41,9,22,1,PA); fill(58,8,1,1,PA); fill(39,12,2,8,PA); fill(36,19,27,1,PA); fill(40,21,8,3,TL); // east district
 
 const buildings = [
   {id:'inn', name:'The Tipsy Heron (inn)', x:15,y:3,w:9,h:6, door:[19,8], roof:'#a8432f', wall:'#e7d3ad', icon:'mug', chimney:1, shut:'#2f6b4a', flowers:1},
@@ -169,6 +170,15 @@ const buildings = [
   {id:'ware', name:'Warehouse', x:4,y:16,w:7,h:5, door:[7,20], roof:'#6b5a4a', wall:'#b99a73', icon:'crate'},
   {id:'shack', name:'Your lean-to', x:14,y:13,w:4,h:3, door:[15,15], roof:'#c7a24f', wall:'#a98a62', thatch:true, chimney:1},
   {id:'stable', name:'Stable', x:3,y:4,w:5,h:3, roof:'#8a4a2a', wall:'#b98c5c', open:true},
+  {id:'guild', name:'Guild Hall', x:41,y:3,w:7,h:6, door:[44,8], roof:'#6a4a8a', wall:'#e0d6c0', icon:'guild', shut:'#5a3a7a', flowers:1},
+  {id:'library', name:'Library', x:49,y:3,w:6,h:6, door:[51,8], roof:'#3a6a5a', wall:'#d8cfb8', icon:'book', shut:'#3a5a4a'},
+  {id:'smithy', name:'Smithy', x:56,y:3,w:6,h:5, door:[58,7], roof:'#5a5a62', wall:'#a89880', icon:'anvil', chimney:1},
+  {id:'cottage', name:'Riverside Cottage', x:41,y:15,w:5,h:4, door:[43,18], roof:'#b8643a', wall:'#e8dcc0', sale:1, chimney:1, flowers:1, shut:'#4a6a8a'},
+  {id:'townhouse', name:'Market Townhouse', x:48,y:14,w:6,h:5, door:[51,18], roof:'#8a3a3a', wall:'#efe6d0', sale:1, chimney:1, flowers:1, shut:'#2f4f6f'},
+  {id:'manor', name:'Hollowmere Manor', x:55,y:13,w:8,h:6, door:[59,18], roof:'#2f4a6a', wall:'#e6e0d0', sale:1, chimney:1, flowers:1, shut:'#6a2a2a'},
+  {id:'h_tilda', name:"Tilda's house", x:24,y:14,w:4,h:4, door:[25,17], roof:'#c86a7a', wall:'#efe0c8', flowers:1},
+  {id:'h_pell', name:"Pell's house", x:29,y:14,w:5,h:4, door:[31,17], roof:'#6a7a3a', wall:'#d8c8a8'},
+  {id:'h_mae', name:"Mae's cottage", x:50,y:20,w:4,h:4, door:[51,23], roof:'#4a7a8a', wall:'#e0d8c8', thatch:true, chimney:1},
 ];
 for(const b of buildings) setSolid(b.x,b.y,b.w,b.h);
 // paddock fence
@@ -183,8 +193,10 @@ const props = [
   {k:'well', x:22,y:13},
   {k:'lamp',x:18,y:9},{k:'lamp',x:21,y:13},{k:'lamp',x:22,y:20},{k:'lamp',x:13,y:12},{k:'lamp',x:30,y:9},{k:'lamp',x:34,y:21},{k:'lamp',x:11,y:21},
   {k:'barrel',x:33,y:21},{k:'logs',x:36,y:13},{k:'barrel',x:11,y:19},{k:'board',x:23,y:9},
+  {k:'stall',x:41,y:13,w:2},{k:'stall',x:45,y:13,w:2,col:'#3a6aa8'},{k:'cave',x:38,y:4},{k:'sign',x:62,y:9},{k:'scarecrow',x:44,y:20},
+  {k:'lamp',x:48,y:12},{k:'lamp',x:55,y:12},{k:'lamp',x:38,y:18},{k:'lamp',x:47,y:19+1},
 ];
-for(const p of props) setSolid(p.x,p.y);
+for(const p of props) setSolid(p.x,p.y,p.w||1,1);
 // water is solid
 for(let i=0;i<MW*MH;i++) if(ground[i]===WA) solid[i]=1;
 // trees + flowers
@@ -207,6 +219,8 @@ const npcs = [
   {id:'mae', name:'Old Mae, fishwife', x:33,y:23, dir:2, c:{skin:'#f1c9a0',hair:'#cfcfcf',shirt:'#3f7a6a',pants:'#4a3a2a',hat:'#b8453a'}},
   {id:'odo', name:'Odo the Stablemaster', x:14,y:9, dir:0, c:{skin:'#a8714a',hair:'#2b1c12',shirt:'#8a5a2a',pants:'#3c3226',hat:'#d8b65a'}},
   {id:'hew', name:'Hew the Woodcutter', x:35,y:13, dir:3, c:{skin:'#d9a77c',hair:'#8a2f1c',shirt:'#a8432f',pants:'#3c3226',beard:1}},
+  {id:'fen', name:'Fen the Trader', x:43,y:13, dir:0, c:{skin:'#f1c9a0',hair:'#c58b3c',shirt:'#a8843a',pants:'#3a3a5a',hat:'#7a2f4a'}},
+  {id:'wynn', name:'Farmer Wynn', x:48,y:21, dir:2, c:{skin:'#a8714a',hair:'#6b3d1f',shirt:'#6a8a3a',pants:'#5a4a3a',hat:'#d8b65a'}},
 ];
 for(const n of npcs) setSolid(n.x,n.y);
 const walkers = [
@@ -214,6 +228,7 @@ const walkers = [
     lines:['Mind the Reeve. He counts every coin twice.','They say the old castle up north has stood empty for a generation.','Bread at the Heron is fresh before noon.']},
   {id:'pell',name:'Pell',c:{skin:'#7a4e2e',hair:'#2b1c12',shirt:'#6a8a3a',pants:'#3c3226'},path:[[36,10],[25,11],[19,10],[19,18],[19,10],[28,11]],i:0,x:36*16+8,y:10*16+12,dir:0,t:0,wait:0,
     lines:['A Freeman can join a guild. A peasant can only watch.','Bram pays fair. His back pays the rest.','Mae once caught a golden carp. Or so she says.']},
+  {id:'edric',name:'Edric Vane',c:{skin:'#f1c9a0',hair:'#e2c26f',shirt:'#5a2a6a',pants:'#2a2a3a',hat:'#2a2a3a'},path:[[44,11],[56,11],[52,9],[44,9],[40,14],[40,18],[46,19],[40,19],[40,12]],i:0,x:44*16+8,y:11*16+12,dir:0,t:0,wait:0,lines:[]},
 ];
 
 function personBody(g,dir,step,c,carry){
@@ -272,7 +287,7 @@ const BACKGROUNDS = [
 ];
 const FIRST=['Wil','Ada','Rook','Bess','Tam','Hugh','Nell','Osric','Maud','Jory','Edda','Cob','Wren','Alys','Dunn','Piers'];
 const LAST=['of Nowhere','Mudfoot','the Younger','Ashby','Penny','Strawick','Lowe','Fenn','Rushlight','Crumb'];
-const SKILLS = {str:'Strength', fish:'Fishing', husb:'Husbandry', wood:'Woodcraft', cook:'Cooking'};
+const SKILLS = {str:'Strength', fish:'Fishing', husb:'Husbandry', wood:'Woodcraft', cook:'Cooking', trade:'Trade', smith:'Smithing', combat:'Combat', lore:'Lore', farm:'Farming'};
 const XP = [0,10,25,45,70,100,140,190,250,320];
 const lvl = xp => {let l=0;for(const t of XP)if(xp>=t)l++;return l};
 const RANKS = ['Peasant','Freeman','Guildsman','Burgher','Knight','Lord','Noble'];
@@ -352,6 +367,11 @@ function inter(){
   list.push({r:tileRect(19,8),label:'Enter the Tipsy Heron',act:()=>tryEnter('inn')});
   list.push({r:tileRect(31,8),label:"Enter the Reeve's Hall",act:()=>tryEnter('hall')});
   list.push({r:tileRect(15,15),label:'Enter your lean-to',act:()=>tryEnter('shack')});
+  for(const b of buildings){if(!SCENES[b.id]||['inn','hall','shack','ware'].includes(b.id))continue;const e=ESTATES[b.id];
+    list.push({r:tileRect(b.door[0],b.door[1]),label:e&&!owns(b.id)?`${b.name}: for sale, ${e.price}c`:`Enter ${b.name}`,act:()=>e&&!owns(b.id)?dialog(b.name,`For sale: ${e.price}c${state.rank<e.need?`, to a ${RANKS[e.need]} or higher`:''}.\n\nDeeds are sold by Reeve Hollis at the Reeve's Hall.`):tryEnter(b.id)})}
+  list.push({r:tileRect(38,4),label:'Enter the old mine',act:mineEntry});
+  list.push({r:tileRect(62,9),label:'Road to Hollowmere Castle',act:()=>tryEnter('castle')});
+  list.push({r:tileRect(41,13,2,1),label:"Fen's stall",act:()=>talk('fen')});
   list.push({r:tileRect(22,13),label:'Drink from the well',act:well});
   list.push({r:tileRect(23,9),label:'Read the notice board',act:board});
   for(const n of npcs) list.push({r:tileRect(n.x,n.y),label:'Talk to '+n.name,act:()=>talk(n.id)});
@@ -369,6 +389,7 @@ function findTarget(){
   if(best)return best;
   if(scene)return null;
   const tx=Math.floor(qx/T),ty=Math.floor((player.y-2+dy*12)/T),ptx=Math.floor(player.x/T),pty=Math.floor((player.y-2)/T);
+  if(inMap(tx,ty)&&ground[gi(tx,ty)]===TL)return fieldAction(tx,ty);
   if(inMap(tx,ty)&&ground[gi(tx,ty)]===FLW&&!solid[gi(tx,ty)]&&!player.carry&&!pickedToday.has(gi(tx,ty)))return {label:'Pick wildflowers',act:()=>{if(pickedToday.size>=6){toast("You've picked enough flowers for today.");return}pickedToday.add(gi(tx,ty));addItem('flowers');float('+ wildflowers','#ff8fa8');sfx.ui()}};
   if(inMap(tx,ty)&&ground[gi(ptx,pty)]===PL&&ground[gi(tx,ty)]===WA&&!player.carry) return {label:'Cast your line',act:castLine,fish:[tx,ty]};
   return null;
@@ -393,9 +414,9 @@ const tier=j=>state.jobs[j].tier;
 const mult=(j,base)=>Math.ceil(base*MULT[tier(j)]);
 const holds=j=>state.held.includes(j);
 const maxJobs=()=>state.rank>=1?2:1;
-const haulPay=()=>mult('haul',2+Math.floor((L('str')-1)/2));
+const haulPay=()=>mult('haul',2+Math.floor((L('str')-1)/2))*(state.event==='barge'?2:1);
 const woodPay=()=>mult('wood',3+Math.floor((L('wood')-1)/2));
-const stablePay=b=>mult('stable',b+Math.floor((L('husb')-1)/2));
+const stablePay=b=>mult('stable',b+Math.floor((L('husb')-1)/2))*(state.event==='sickhorse'?2:1);
 function jobDone(j){state.jobs[j].done++}
 function notHired(who,j,msg){dialog(PEOPLE[who].full,msg+`\n\n(Talk to ${PEOPLE[who].name} and ask for work to start this job.)`)}
 function pickCrate(){
@@ -572,7 +593,10 @@ function talk(id){
   requestOption(id,opts);
   if(P.job)jobOptions(id,opts);
   if(id==='greta')opts.push({label:'Rooms, food and goods',fn:innMenu});
-  if(id==='hollis')opts.push({label:'Ask about becoming a Freeman',fn:hallMenu});
+  if(id==='hollis'){opts.push({label:'Ask about your next rank',fn:hallMenu});opts.push({label:'Property deeds',fn:estateMenu})}
+  if(id==='ysolde')opts.push({label:'The guilds',fn:guildMenu});
+  if(id==='fen')opts.push({label:'Trade goods',fn:tradeMenu});
+  if(id==='wynn')opts.push({label:'About the field',fn:()=>dialog('Farmer Wynn',inGuild('farmer')?'"The plots are yours to work. Plant, water every day, and I\'ll buy whatever you harvest."':'"I rent plots to the Farmers\' Guild. Join up at the Guild Hall and you can grow turnips, wheat and pumpkins."',[{label:'Back',fn:()=>talk('wynn')}])});
   opts.push({label:'Goodbye'});
   const job=P.job&&holds(P.job)?`\nYou work here as ${JOBS[P.job].titles[tier(P.job)].toLowerCase()}.`:'';
   dialog(`${P.full}  ♥ ${h}/10`,P.greet[relTier(id)]+job,opts);
@@ -602,7 +626,7 @@ function goodsMenu(){
   opts.push({label:'Back',fn:innMenu});
   dialog('Goods to carry','Things to give as gifts. Greta keeps a shelf of them behind the counter.',opts);
 }
-function well(){if(state.wellDay===state.day){toast('The water is cold and clear, but you are not thirsty.');return}state.wellDay=state.day;state.energy=Math.min(state.maxE,state.energy+10);float('+10 energy','#8fd16a');sfx.ui()}
+function well(){if(state.wellDay===state.day){toast('The water is cold and clear, but you are not thirsty.');return}state.wellDay=state.day;const fest=state.event==='festival',e=fest?40:10;state.energy=Math.min(state.maxE,state.energy+e);float(`+${e} energy`,'#8fd16a');if(fest){addRep(2);toast('Festival cheer! +2 reputation.','#ffd45c')}sfx.ui()}
 function innMenu(){
   const r=state.room;
   dialog('The Tipsy Heron',`Greta wipes a mug. "${r>0?`Your room's paid for ${r} more night${r>1?'s':''}.`:'Rooms are 8 coins a week. Cleaner than straw, I promise.'}"\n\nYou have ${state.coins}c and ${Math.round(state.energy)}/${state.maxE} energy.`,[
@@ -614,14 +638,6 @@ function innMenu(){
     {label:'Back',fn:()=>talk('greta')}]);
 }
 function shackMenu(){dialog('Your lean-to','A pile of straw under a leaky roof. It is free, and it is yours (sort of).\n\nSleeping here restores you to 60% energy. A rented room at the inn restores 100%.',[{label:'Sleep until morning',fn:()=>sleep('straw')},{label:'Not yet'}])}
-function hallMenu(){
-  if(state.rank>=1){dialog("Reeve's Hall",`Reeve Hollis nods. "Freeman ${state.name.split(' ')[0]}. The guilds will want to meet you soon."\n\nThe next rank, Guildsman, is coming in a future update.`);return}
-  const c=checks();
-  const lines=c.map(x=>(x.ok?'✔ ':'✘ ')+x.t).join('\n');
-  dialog("Reeve's Hall",`Reeve Hollis peers over a ledger. "You want to be a Freeman? Let's see."\n\n${lines}`,[
-    {label:`Swear the oath and pay ${FREEMAN.fee}c`,disabled:!c.every(x=>x.ok),fn:rankUp},
-    {label:'Leave'}]);
-}
 function checks(){
   const best=Math.max(L('str'),L('fish'),L('husb'));
   return [
@@ -631,23 +647,18 @@ function checks(){
     {t:`Save ${FREEMAN.fee} coins (now ${state.coins})`,ok:state.coins>=FREEMAN.fee},
   ];
 }
-function rankUp(){
-  state.coins-=FREEMAN.fee;state.rank=1;state.maxE+=10;state.energy=state.maxE;save();sfx.lvl();setTimeout(sfx.lvl,450);
-  const b=$('banner');b.innerHTML='You are a Freeman<small>Peasant → Freeman</small>';b.style.opacity=1;setTimeout(()=>b.style.opacity=0,3500);
-  setTimeout(()=>dialog('A Freeman of the village',`Reeve Hollis stamps the ledger. You are no longer nobody.\n\nPerks: +10 max energy, and you may now hold two jobs at once.\n\nThis is the end of the prototype. Next on the road: guild careers (Merchant, Craftsman, Adventurer, Scholar, Farmer), buying property, and the climb to Guildsman, Burgher, Knight, Lord and Noble.\n\nIt took you ${state.day} day${state.day>1?'s':''}. You can keep playing.`),1200);
-}
 function sleep(hid,passedOut){
   if(hid==='room'&&state.room<=0)hid='shack';
-  state.day++;state.time=6*60;rollWeather();rollRequests();player.carry=false;fishing=null;player.busy=null;placing=null;
+  state.day++;state.time=6*60;rollWeather();rollRequests();const tick=dailyTick();if(ESTATES[hid]&&!owns(hid))hid='shack';player.carry=false;fishing=null;player.busy=null;placing=null;
   const hadRoom=state.room>0;
   if(state.room>0)state.room--;
-  const q=bedQuality(hid),cf=Math.min(25,comfort(hid));
+  const q=bedQuality(hid),cf=Math.min(40,comfort(hid));
   if(passedOut){const lost=Math.floor(state.coins*.2);state.coins-=lost;state.rep-=3;state.energy=Math.round(state.maxE*.4);
     enterScene('shack');
-    dialog('You passed out',`You collapsed at 2 am. Someone dragged you to your lean-to${lost?`, and someone else lightened your purse by ${lost}c`:''}.\n\nReputation -3. Energy 40%.\n\nDay ${state.day} begins. ${WEATHER[state.weather].line}`);}
+    dialog('You passed out',`You collapsed at 2 am. Someone dragged you to your lean-to${lost?`, and someone else lightened your purse by ${lost}c`:''}.\n\nReputation -3. Energy 40%.\n\nDay ${state.day} begins. ${WEATHER[state.weather].line}${tick?'\n'+tick:''}`);}
   else{state.energy=Math.min(state.maxE,Math.max(state.energy,Math.round(state.maxE*q))+cf);
     enterScene(hid);
-    dialog(`Day ${state.day}`,`${q>=1?'You wake rested in a real bed.':q>=.8?'You wake warm under a wool blanket.':q>=.6?'You wake with straw in your hair.':'You wake stiff from sleeping on the floor.'}${cf?` Your cozy home gives +${cf} energy.`:''} Energy ${Math.round(state.energy)}/${state.maxE}.\n${WEATHER[state.weather].line}${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out. Your things in it are kept safe for when you rent again.':''}`);}
+    dialog(`Day ${state.day}`,`${q>=1?'You wake rested in a real bed.':q>=.8?'You wake warm under a wool blanket.':q>=.6?'You wake with straw in your hair.':'You wake stiff from sleeping on the floor.'}${cf?` Your cozy home gives +${cf} energy.`:''} Energy ${Math.round(state.energy)}/${state.maxE}.\n${WEATHER[state.weather].line}${tick?'\n'+tick:''}${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out. Your things in it are kept safe for when you rent again.':''}`);}
   muck=[];for(let i=0;i<4;i++)spawnMuck();lastMuck=state.time;pickedToday=new Set();save();
 }
 function doorSpot(x,y){return{x:x*T+8,y:(y+1)*T+10}}
@@ -702,7 +713,7 @@ const SCENES={
 };
 for(const s of Object.values(SCENES))for(const o of s.fixed){o.w=o.w||1;o.h=o.h||1}
 function defaultJobs(){const o={};for(const k of ['haul','fish','stable','wood','kitchen'])o[k]={tier:0,done:0};return o}
-function defaultHomes(){return {shack:{wall:0,floor:0,items:[{id:'straw',x:5,y:2}]},room:{wall:1,floor:1,items:[]}}}
+function defaultHomes(){return {shack:{wall:0,floor:0,items:[{id:'straw',x:5,y:2}]},room:{wall:1,floor:1,items:[]},cottage:{wall:1,floor:1,items:[]},townhouse:{wall:1,floor:1,items:[]},manor:{wall:1,floor:3,items:[]},castle:{wall:1,floor:2,items:[]}}}
 let scene=null, placing=null;
 const homeOf=s=>s&&s.home?state.homes[s.home]:null;
 const inR=(tx,ty,o)=>tx>=o.x&&tx<o.x+o.w&&ty>=o.y&&ty<o.y+o.h;
@@ -715,15 +726,16 @@ function solidIn(tx,ty){
   return false;
 }
 function playerTiles(){const out=[];for(const [a,b] of [[player.x-5,player.y-5],[player.x+5,player.y-5],[player.x-5,player.y],[player.x+5,player.y]])out.push([Math.floor(a/T),Math.floor(b/T)]);return out}
-function bedQuality(hid){let q=hid==='room'?1:.5;for(const it of state.homes[hid].items){const f=FURN[it.id];if(f.bed)q=Math.max(q,f.bed)}return q}
-function comfort(hid){const h=state.homes[hid];return h.items.reduce((a,it)=>a+FURN[it.id].comfort,0)+(h.wall?1:0)+(h.floor?2:0)}
+function bedQuality(hid){let q=hid==='room'?1:ESTATES[hid]?ESTATES[hid].bed:.5;for(const it of state.homes[hid].items){const f=FURN[it.id];if(f.bed)q=Math.max(q,f.bed)}return q}
+function comfort(hid){const h=state.homes[hid];return h.items.reduce((a,it)=>a+FURN[it.id].comfort,0)+(h.wall?1:0)+(h.floor?2:0)+(ESTATES[hid]?ESTATES[hid].base:0)}
 function tryEnter(id){
   if(player.carry){toast('Set that crate down first. It goes to the warehouse door.');return}
+  if(ESTATES[id]&&id!=='castle'&&!owns(id)){dialog(SCENES[id].name,'It is locked. This property is for sale at the Reeve\'s Hall.');return}
   if(id==='hall'&&state.rank<1&&(hour()<8||hour()>=18)){dialog("Reeve's Hall",'The door is barred. Hall hours are 8 am to 6 pm.');return}
   enterScene(id);
 }
 function enterScene(id,at){
-  const s=SCENES[id];scene=s;state.scene=id;fishing=null;player.busy=null;placing=null;
+  const s=SCENES[id];scene=s;state.scene=id;fishing=null;player.busy=null;placing=null;mini=null;if(s.cave)spawnSlimes();
   player.x=(at?at[0]:s.door)*T+8;player.y=(at?at[1]:s.h-2)*T+12;player.dir=at?0:1;
   beep([330,262],.06,'triangle',.05);save();
 }
@@ -736,11 +748,12 @@ function goRoom(){if(state.room>0)enterScene('room');else dialog('Stairs','Greta
 function interInside(){
   const s=scene,list=[],h=homeOf(s);
   for(const o of s.fixed)if(o.act)list.push({r:tileRect(o.x,o.y,o.w,o.h),label:o.label,act:o.act});
+  if(s.cave)for(const sl of slimes)list.push({r:{x:sl.x-8,y:sl.y-(sl.king?18:10),w:16,h:sl.king?18:10},label:sl.king?'Attack the Slime King!':'Attack slime',act:()=>strike(sl)});
   if(h)for(const it of h.items){const f=FURN[it.id];list.push({r:tileRect(it.x,it.y,f.w,f.h),label:f.bed?`Use ${f.n.toLowerCase()}`:`${f.n} (move or store)`,act:()=>itemMenu(it),flat:f.flat})}
   return list;
 }
 function bedMenu(hid){
-  const q=bedQuality(hid),cf=Math.min(25,comfort(hid));
+  const q=bedQuality(hid),cf=Math.min(40,comfort(hid));
   dialog('Sleep',`Sleeping here restores you to ${Math.round(q*100)}% energy${cf?`, plus ${cf} for your home's comfort`:''}. The night will pass.`,[{label:'Sleep until morning',fn:()=>sleep(hid)},{label:'Not yet'}]);
 }
 function itemMenu(it){
@@ -754,7 +767,7 @@ function itemMenu(it){
 function storeCount(){return Object.values(state.store).reduce((a,b)=>a+b,0)}
 function decorMenu(hid){
   const h=state.homes[hid],cf=comfort(hid),bq=bedQuality(hid);
-  dialog(hid==='room'?'Decorate your room':'Decorate your lean-to',`Home comfort: ${cf}. Every point gives +1 energy when you wake up here (up to +25).\nBest bed here: ${Math.round(bq*100)}% energy.\nYou have ${state.coins}c.`,[
+  dialog(hid==='room'?'Decorate your room':hid==='shack'?'Decorate your lean-to':`Decorate ${ESTATES[hid].n}`,`Home comfort: ${cf}. Every point gives +1 energy when you wake up here (up to +40).\nBest bed here: ${Math.round(bq*100)}% energy.\nYou have ${state.coins}c.`,[
     {label:'Buy furniture',fn:()=>shopMenu(hid)},
     {label:`Place furniture from storage (${storeCount()})`,disabled:!storeCount(),fn:()=>storeMenu(hid)},
     {label:`Repaint the walls (now ${WALLS[h.wall].n.toLowerCase()})`,fn:()=>paintMenu(hid,'wall')},
@@ -826,6 +839,7 @@ function drawFurn(id,X,Y){
   }
 }
 function drawFixed(o,X,Y,dark){
+  if(drawFixedExtra(o,X,Y,dark))return;
   const g=ctx,W=o.w*T;
   switch(o.k){
     case 'counter':px(g,X,Y+2,W,14,'#7a4a28');for(let i=8;i<W;i+=16)px(g,X+i,Y+6,1,10,'#5e3c1e');px(g,X,Y,W,5,'#a4723f');px(g,X,Y,W,1,'#c08a52');px(g,X+10,Y-3,3,4,'#e8e0d0');px(g,X+40,Y-3,3,4,'#e8e0d0');px(g,X+60,Y-2,6,3,'#c9a56b');break;
@@ -872,7 +886,9 @@ function renderInterior(){
   const objs=[];
   for(const o of s.fixed)if(!o.wall)objs.push({y:(o.y+o.h)*T-(o.k==='npc'?4:1),d:()=>drawFixed(o,o.x*T-ox,o.y*T-oy,dark)});
   if(h)for(const it of h.items){const f=FURN[it.id];if(!f.wall&&!f.flat&&vis(it))objs.push({y:(it.y+f.h)*T-1,d:()=>drawFurn(it.id,it.x*T-ox,it.y*T-oy)})}
-  objs.push({y:player.y,d:()=>drawPerson(ctx,player.x-ox,player.y-oy,player.dir,player.moving?1+Math.floor(player.anim*8)%2:0,state.look,player.carry)});
+  if(s.cave)for(const sl of slimes)objs.push({y:sl.y,d:()=>drawSlime(sl,ox,oy)});
+  objs.push({y:player.y,d:()=>{if(player.inv>0&&Math.floor(now*12)%2)return;drawPerson(ctx,player.x-ox,player.y-oy,player.dir,player.moving?1+Math.floor(player.anim*8)%2:0,state.look,player.carry);
+    if(swing>0){const [dx,dy]=DV[player.dir],X=Math.round(player.x-ox+dx*10),Y=Math.round(player.y-oy-8+dy*10);ctx.strokeStyle='#ffffffcc';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X,Y,7,Math.atan2(dy,dx)-1.2,Math.atan2(dy,dx)+1.2);ctx.stroke()}}});
   objs.sort((a,b)=>a.y-b.y);for(const o of objs)o.d();
   // ghost
   if(placing){const f=FURN[placing.id],ok=canPlace(placing.x,placing.y),X=placing.x*T-ox,Y=placing.y*T-oy;
@@ -882,16 +898,407 @@ function renderInterior(){
   overlays(ox,oy);
   ctx.restore();
   // indoor night
-  const d=dark*.55;
+  const d=s.cave?.82:dark*.55;
   if(d>0){
     lg.globalCompositeOperation='source-over';lg.clearRect(0,0,VW,VH);lg.fillStyle=`rgba(12,16,48,${d})`;lg.fillRect(0,0,VW,VH);
     lg.globalCompositeOperation='destination-out';
     const light=(x,y,r)=>{x*=Z;y*=Z;r*=Z;const gr=lg.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=gr;lg.fillRect(x-r,y-r,r*2,r*2)};
     for(const o of s.fixed)if(o.light)light(o.x*T+o.w*8-ox,o.y*T+10-oy,70);
     if(h)for(const it of h.items)if(FURN[it.id].light)light(it.x*T+8-ox,it.y*T-oy,48);
-    light(player.x-ox,player.y-8-oy,30);
+    light(player.x-ox,player.y-8-oy,s.cave?48:30);
     ctx.drawImage(lc,0,0);
   }
+}
+
+// ===================== ACT 2: careers, property, ranks, seasons =====================
+const SEASONS=['Spring','Summer','Autumn','Winter'];
+const season=()=>Math.floor((state.day-1)/7)%4;
+const week=()=>Math.floor((state.day-1)/7);
+// --- more people
+Object.assign(PEOPLE,{
+  ysolde:{name:'Ysolde',full:'Guildmistress Ysolde',love:['ribbon'],like:['cake','bird'],hate:['horseshoe'],
+    greet:['Ysolde glances up from a stack of charters.','"Ah, a familiar face."','"My dear friend. Sit, I\'ll pour."'],
+    lines:[["Five guilds share this hall. They agree on nothing but the rent.","Dues are paid on time, or not at all.","A guild is a promise: your work will be good, or your name will be mud."],
+      ["I came here as a weaver's apprentice. Now I keep the books for all five guilds.","The Merchants and the Craftsmen have been feuding for forty years. Over a fence.","Every master here started as an apprentice who did not quit."],
+      ["When you make master, I'll hang your name on the wall. In gold leaf.","The lord upriver fears the guilds. He should.","You've done more for this village in a season than some do in a lifetime."]],
+    react:{love:'"Silk! You have taste. Rare in this village."',like:'"How thoughtful."',neutral:'"Thank you."',hate:'"A horseshoe. On my desk. Lovely."'}},
+  brannoc:{name:'Brannoc',full:'Brannoc the Smith',love:['ale'],like:['bread','horseshoe'],hate:['flowers'],
+    greet:['Brannoc keeps hammering.','"Mind the sparks."','"There\'s my best striker!"'],
+    lines:[["Iron's stubborn. So am I. We get along.","Strike when it glows orange. Not red. Not white. Orange.","Every horseshoe in this valley came off my anvil."],
+      ["My grandfather forged a sword for a king once. The king lost it in a river.","Craftsmen don't get rich. We get remembered.","Your timing's getting good. I can hear it."],
+      ["Someday I'll forge you a blade fit for a knight. You'll earn it first.","I talk tough, but I cried when my first apprentice left. Don't tell anyone.","You and me, we make things that last."]],
+    react:{love:'"Ale! The only proper reward for smith\'s work."',like:'"Good. Thanks."',neutral:'"Hm, thanks."',hate:'"Flowers wilt in a forge, friend."'}},
+  pim:{name:'Pim',full:'Scholar Pim',love:['bird'],like:['cake','ribbon'],hate:['ale'],
+    greet:['Pim does not look up from the page.','"Oh, hello! Mind the ink."','"My favourite reader! I found something marvellous."'],
+    lines:[["Shh. Books are sleeping.","Every manuscript here was copied by hand. Twice, if the first copyist sneezed.","Knowledge is the only treasure that grows when you share it."],
+      ["The old castle has a library too. Nobody has read it in thirty years.","I'm writing a history of this village. You're in chapter twelve.","Lore isn't just old stories. It's knowing why things are the way they are."],
+      ["I found a map in the archives. It shows a passage under the old mine. Fascinating.","You'd have made a fine scholar, you know. Maybe you are one.","When my history is finished, I'll dedicate it to you."]],
+    react:{love:'"A carved bird! A wren, isn\'t it? Oh, I\'ll keep it by my inkwell."',like:'"How kind!"',neutral:'"Oh! Thank you."',hate:'"Ale? Near the books? Absolutely not."'}},
+  wynn:{name:'Wynn',full:'Farmer Wynn',love:['bread'],like:['flowers','cake'],hate:['ribbon'],
+    greet:['Wynn wipes their brow. "Help you?"','"Good soil today."','"Ah! Come see the pumpkins!"'],
+    lines:[["Water every day, or don't bother planting.","Rain is a farmer's best friend. And worst enemy.","Nothing grows in winter but patience."],
+      ["My family has farmed this field for six generations. Rented, mind. Never owned.","Turnips are humble, but they never let you down.","You've got good hands for soil."],
+      ["One day I'll own this field. Then my children will. That's the dream.","You're the only one who asks how the crops are doing.","Bread from my own wheat. Nothing tastes better."]],
+    react:{love:'"Fresh bread! The best gift a farmer can get."',like:'"Lovely, thank you."',neutral:'"Kind of you."',hate:'"Ribbon? What would I tie it to, a turnip?"'}},
+  fen:{name:'Fen',full:'Fen the Trader',love:['cake'],like:['ale','ribbon'],hate:['bread'],
+    greet:['Fen counts coins and ignores you.','"Buying or selling?"','"My favourite partner in crime! Er, commerce."'],
+    lines:[["Buy low, sell high. That's the whole secret. The rest is nerve.","Prices change every morning. Watch them like a hawk.","Spice and wine are risky. Grain is safe. Safe is boring."],
+      ["I once sold the same barrel of wine three times in one day. Legally!","Market days are when fortunes are made.","You've got a trader's nose. I can tell."],
+      ["When you're rich, remember who taught you to haggle.","Between us, I'm saving to buy a ship.","Partner, I trust you more than my own ledger."]],
+    react:{love:'"Honey cake! I\'d trade a barrel of spice for this. Almost."',like:'"Now that\'s a good deal."',neutral:'"Huh. Free things. Thanks."',hate:'"Bread? I sell grain by the sack, friend."'}},
+  edric:{name:'Edric',full:'Edric Vane',love:['ribbon'],like:['cake','ale'],hate:['flowers'],
+    greet:['Edric looks you up and down. "Oh. You."','"Still climbing, I see."','"Well, if it isn\'t my favourite rival."'],
+    lines:[["I'll be a lord before you're a burgher. Mark my words.","My father bought his title. I'll earn mine. Mostly.","That castle will be mine. Don't get any ideas."],
+      ["You work harder than I expected. It's annoying.","Fine, I admit it. You're not terrible competition.","Have you seen Maude Thorne climbing? She's ruthless."],
+      ["If one of us has to win, I'd rather it was you than Maude.","I was alone a lot, growing up. Rivals are the closest thing I had to friends.","Whoever gets the castle, the other gets invited to dinner. Deal?"]],
+    react:{love:'"Silk. Hm. You have better taste than I thought."',like:'"Not bad."',neutral:'"I suppose I\'ll accept this."',hate:'"Flowers? For me? Are you mocking me?"'}},
+});
+// --- guilds & careers
+const GUILDS={
+  merchant:{n:"Merchants' Guild",skill:'trade',who:'fen',desc:'Buy goods from Fen at the market when prices are low and sell when they are high.'},
+  craft:{n:"Craftsmen's Guild",skill:'smith',who:'brannoc',desc:'Forge nails, horseshoes, tools and swords at the smithy anvil. Strike in rhythm.'},
+  adventure:{n:"Adventurers' Guild",skill:'combat',who:'ysolde',desc:'Clear slimes from the old mine north of the village for bounties. A Slime King lurks there.'},
+  scholar:{n:"Scholars' Guild",skill:'lore',who:'pim',desc:'Copy manuscripts at the library desks. Match the arrow sequence before the ink dries.'},
+  farmer:{n:"Farmers' Guild",skill:'farm',who:'wynn',desc:'Plant, water and harvest crops in Wynn\'s field by the river.'},
+};
+const GTITLES=['Apprentice','Journeyman','Master'];
+const gTier=()=>{if(!state.guild)return -1;const l=L(GUILDS[state.guild].skill);return l>=7?2:l>=4?1:0};
+const inGuild=g=>state.guild===g;
+const GUILD_DUES=60;
+function guildMenu(){
+  const opts=[];
+  if(!state.guild){
+    for(const [id,g] of Object.entries(GUILDS))opts.push({label:`Join the ${g.n} (${GUILD_DUES}c)`,disabled:state.rank<1||state.coins<GUILD_DUES,fn:()=>dialog(g.n,`${g.desc}\n\nRaises ${SKILLS[g.skill]}. Join for ${GUILD_DUES}c?${state.rank===1?'\n\nJoining a guild makes you a Guildsman.':''}`,[{label:'Join',fn:()=>joinGuild(id)},{label:'Back',fn:guildMenu}])});
+  } else {
+    const g=GUILDS[state.guild];
+    opts.push({label:`Your standing: ${GTITLES[gTier()]} of the ${g.n}`,fn:()=>dialog(g.n,`${g.desc}\n\nApprentice: ${SKILLS[g.skill]} 1 to 3\nJourneyman: ${SKILLS[g.skill]} 4 to 6 (needed for Burgher)\nMaster: ${SKILLS[g.skill]} 7+ (pays more)\n\nYour ${SKILLS[g.skill]}: level ${L(g.skill)}.`,[{label:'Back',fn:guildMenu}])});
+    opts.push({label:'Leave your guild (you keep your rank)',fn:()=>dialog('Leave?','Leave the guild? You can join another, paying dues again.',[{label:'Yes, leave',fn:()=>{state.guild=null;save();guildMenu()}},{label:'No',fn:guildMenu}])});
+  }
+  opts.push({label:'Back',fn:()=>talk('ysolde')});
+  dialog('The Guild Hall',state.rank<1?'"Guilds are for Freemen. Come back when the Reeve has sworn you in."':state.guild?`"You are one of ours now."`:'"Which guild will you swear to? Choose with care: each is a different life."',opts);
+}
+function joinGuild(id){
+  state.coins-=GUILD_DUES;state.guild=id;sfx.lvl();
+  if(state.rank===1){promote(2,'Guildsman',`Ysolde writes your name in the great charter. You are a Guildsman of the ${GUILDS[id].n}.`,'+10 max energy.',()=>{state.maxE+=10})}
+  else dialog(GUILDS[id].n,'Welcome to the guild.');
+  save();
+}
+// --- minigames (forge timing, scholar arrows)
+let mini=null;
+const ARW=['up','right','down','left'],ARC={up:'↑',right:'→',down:'↓',left:'←'};
+const SMITH_ITEMS=[{n:'Nails',lvl:1,pay:6},{n:'Horseshoes',lvl:3,pay:11},{n:'Tools',lvl:5,pay:18},{n:'Sword',lvl:7,pay:30}];
+function forgeStart(){
+  if(!inGuild('craft')){dialog('Anvil','Brannoc grunts. "Only guild craftsmen use my anvil. Join the Craftsmen\'s Guild at the Guild Hall."');return}
+  const opts=SMITH_ITEMS.map(it=>({label:`${it.n} (needs Smithing ${it.lvl}, pays up to ${it.pay+(gTier()>=2?6:0)}c)`,disabled:L('smith')<it.lvl,fn:()=>{if(!useEnergy(6))return;mini={type:'forge',item:it,t:0,pos:0,dir:1,speed:1.1+it.lvl*.08,zone:newZone(it.lvl),hits:0,strikes:0}}}));
+  opts.push({label:'Not now'});
+  dialog('The anvil','Pick what to forge. Press E when the marker is in the glowing zone. Three strikes. 6 energy.',opts);
+}
+function newZone(lv){const w=Math.max(.12,.24-lv*.012+L('smith')*.01),a=rand(.1,.9-w);return [a,a+w]}
+const COPY_PAY=()=>8+2*L('lore')+(gTier()>=2?6:0);
+function copyStart(){
+  if(!inGuild('scholar')){dialog('Writing desk','Pim peers at you. "Copying is for guild scholars. The Scholars\' Guild meets at the Guild Hall."');return}
+  if(!useEnergy(5))return;
+  const n=Math.min(9,4+Math.floor(L('lore')/2));
+  mini={type:'copy',seq:Array.from({length:n},()=>pick(ARW)),i:0,t:0,limit:4+n*.9,miss:0};
+  toast('Press the arrows in order before the ink dries!');
+}
+function miniAct(){
+  if(!mini)return;
+  if(mini.type==='forge'){
+    const ok=mini.pos>=mini.zone[0]&&mini.pos<=mini.zone[1];mini.strikes++;if(ok){mini.hits++;beep([660,880],.05)}else beep([180],.06,'sawtooth',.04);
+    float(ok?'Clang!':'Miss','#ffd45c');mini.zone=newZone(mini.item.lvl);
+    if(mini.strikes>=3){const it=mini.item,q=[.25,.55,1,1.4][mini.hits],pay=Math.max(1,Math.round((it.pay+(gTier()>=2?6:0))*q));mini=null;addCoins(pay);addXp('smith',3+mini_x(it)+0);state.stats.forged=(state.stats.forged||0)+1;toast(`${it.n}: ${['poor','fair','good','perfect'][q===1.4?3:q===1?2:q===.55?1:0]} quality. Brannoc buys them for ${pay}c.`)}
+  }
+}
+function mini_x(it){return 2+it.lvl}
+function miniArrow(k){
+  if(!mini||mini.type!=='copy')return;
+  if(mini.seq[mini.i]===k){mini.i++;beep([520+mini.i*40],.04);if(mini.i>=mini.seq.length){const pay=COPY_PAY();mini=null;addCoins(pay);addXp('lore',6);state.stats.copied=(state.stats.copied||0)+1;if(Math.random()<.3)addRep(1);toast('A flawless copy. Pim is delighted.')}}
+  else{mini.miss++;mini.t+=1;beep([160],.06,'sawtooth',.04);float('Blot!','#e5604d')}
+}
+function updateMini(dt){
+  if(!mini)return;
+  if(mini.type==='forge'){mini.pos+=mini.dir*mini.speed*dt;if(mini.pos>1){mini.pos=1;mini.dir=-1}if(mini.pos<0){mini.pos=0;mini.dir=1}}
+  if(mini.type==='copy'){mini.t+=dt;if(mini.t>mini.limit){const part=mini.i;mini=null;addXp('lore',2);const pay=Math.floor(part/2);if(pay)addCoins(pay);toast('The ink dried before you finished. Pim pays for the part you did.')}}
+}
+function drawMini(){
+  if(!mini)return;
+  ctx.save();ctx.font='700 11px "Atkinson Hyperlegible",sans-serif';ctx.textAlign='center';
+  const W=180,X=(VW-W)/2,Y=VH-64;
+  px(ctx,X-6,Y-18,W+12,40,'#1c130cf0');ctx.strokeStyle='#e0b25a';ctx.strokeRect(X-5.5,Y-17.5,W+11,39);
+  if(mini.type==='forge'){
+    ctx.fillStyle='#fff8e8';ctx.fillText(`Forging ${mini.item.n.toLowerCase()}: strike ${mini.strikes+1} of 3 (E)`,VW/2,Y-6);
+    px(ctx,X,Y,W,10,'#3a2a20');px(ctx,X+mini.zone[0]*W,Y,(mini.zone[1]-mini.zone[0])*W,10,'#ff9a3a');px(ctx,X+mini.zone[0]*W,Y,(mini.zone[1]-mini.zone[0])*W,2,'#ffd45c');
+    px(ctx,X+mini.pos*W-1,Y-3,3,16,'#fff');
+  } else {
+    ctx.fillStyle='#fff8e8';ctx.fillText('Copy the manuscript: press the arrows in order',VW/2,Y-6);
+    const n=mini.seq.length,bw=16,sx=VW/2-n*bw/2;
+    mini.seq.forEach((k,i)=>{px(ctx,sx+i*bw+1,Y-1,bw-2,13,i<mini.i?'#4f8a3a':i===mini.i?'#6a4a2e':'#3a2a20');ctx.fillStyle=i<mini.i?'#c8f0a8':'#fff8e8';ctx.fillText(ARC[k],sx+i*bw+bw/2,Y+9)});
+    px(ctx,X,Y+15,W*(1-mini.t/mini.limit),3,'#e0b25a');
+  }
+  ctx.restore();
+}
+// --- merchant
+const GOODS={grain:{n:'Grain',base:4},cloth:{n:'Cloth',base:10},spice:{n:'Spice',base:25},wine:{n:'Wine',base:40}};
+function rollPrices(){state.lastPrices=state.prices||null;state.prices={};for(const k in GOODS)state.prices[k]=Math.max(1,Math.round(GOODS[k].base*rand(.55,1.6)))}
+const sellRate=()=>Math.min(1.05,.85+.03*L('trade'))*(state.event==='market'?1.25:1)*(gTier()>=2?1.08:1);
+const sellPrice=k=>Math.max(1,Math.floor(state.prices[k]*sellRate()));
+const capacity=()=>10+5*L('trade');
+const held=()=>Object.values(state.goods).reduce((a,b)=>a+b,0);
+function tradeMenu(){
+  if(!inGuild('merchant')){dialog('Fen the Trader','"I only deal wholesale with guild merchants. Join the Merchants\' Guild and we\'ll talk numbers."',[{label:'Back',fn:()=>talk('fen')}]);return}
+  const lp=state.lastPrices;
+  const opts=Object.entries(GOODS).map(([k,g])=>{const p=state.prices[k],tr=lp?(p>lp[k]?' ▲':p<lp[k]?' ▼':' ='):'';return {label:`${g.n}: buy ${p}c, sell ${sellPrice(k)}c${tr} (you hold ${state.goods[k]||0})`,fn:()=>goodMenu(k)}});
+  opts.push({label:'Back',fn:()=>talk('fen')});
+  dialog("Fen's market",`Prices change every morning. ▲ and ▼ compare with yesterday.${state.event==='market'?' It is market day: selling pays 25% more!':''}\nCargo: ${held()}/${capacity()}. Coins: ${state.coins}c.`,opts);
+}
+function goodMenu(k){
+  const p=state.prices[k],sp=sellPrice(k),h=state.goods[k]||0,room=capacity()-held();
+  const buy=n=>{n=Math.min(n,room,Math.floor(state.coins/p));if(n<=0)return;state.coins-=n*p;state.goods[k]=h+n;state.paid[k]=(state.paid[k]||0)+n*p;sfx.coin();save();goodMenu(k)};
+  const sell=n=>{n=Math.min(n,state.goods[k]||0);if(n<=0)return;const avg=(state.paid[k]||0)/(state.goods[k]||1);state.goods[k]-=n;state.paid[k]=Math.max(0,(state.paid[k]||0)-avg*n);const got=n*sp;addCoins(got);addXp('trade',n*2+Math.max(0,Math.floor((got-avg*n)/4)));state.stats.traded=(state.stats.traded||0)+n;save();goodMenu(k)};
+  const avg=h?Math.round((state.paid[k]||0)/h):0;
+  dialog(GOODS[k].n,`Buy at ${p}c, sell at ${sp}c.${h?` You hold ${h}, bought at about ${avg}c each.`:''}\nCargo: ${held()}/${capacity()}. Coins: ${state.coins}c.`,[
+    {label:'Buy 1',disabled:room<1||state.coins<p,fn:()=>buy(1)},{label:'Buy 5',disabled:room<1||state.coins<p,fn:()=>buy(5)},
+    {label:'Sell 1',disabled:!h,fn:()=>sell(1)},{label:'Sell all',disabled:!h,fn:()=>sell(h)},{label:'Back',fn:tradeMenu}]);
+}
+// --- farming
+const FIELD={x:40,y:21,w:8,h:3};
+const CROPS={turnip:{n:'Turnip',seed:2,days:2,sell:8,lvl:1,c:'#e8e0f0'},wheat:{n:'Wheat',seed:3,days:3,sell:13,lvl:2,c:'#e0c060'},pumpkin:{n:'Pumpkin',seed:8,days:5,sell:42,lvl:4,c:'#e8802a'}};
+const plotAt=(x,y)=>state.plots[(y-FIELD.y)*FIELD.w+(x-FIELD.x)];
+function fieldAction(x,y){
+  const p=plotAt(x,y);
+  if(!p.c)return {label:'Plant seeds',act:()=>plantMenu(p)};
+  if(p.g>=CROPS[p.c].days)return {label:`Harvest ${CROPS[p.c].n.toLowerCase()}`,act:()=>harvest(p)};
+  if(p.w!==state.day&&state.weather!=='rain')return {label:`Water the ${CROPS[p.c].n.toLowerCase()}`,act:()=>water(p)};
+  return {label:`${CROPS[p.c].n}: growing (${p.g}/${CROPS[p.c].days} days)`,act:()=>toast(state.weather==='rain'?'The rain is watering it for you.':'Already watered today.')};
+}
+function farmCheck(){if(!inGuild('farmer')){dialog('Field','Wynn calls over: "This field is for guild farmers. Join the Farmers\' Guild and I\'ll rent you plots."');return false}return true}
+function plantMenu(p){
+  if(!farmCheck())return;
+  if(season()===3){dialog('Frozen ground','The ground is frozen hard. Nothing will grow until spring.');return}
+  const opts=Object.entries(CROPS).map(([k,c])=>({label:`${c.n} seeds, ${c.seed}c (${c.days} days, sells for ${c.sell}c${c.lvl>1?`, needs Farming ${c.lvl}`:''})`,disabled:L('farm')<c.lvl||state.coins<c.seed,fn:()=>{if(!useEnergy(2))return;state.coins-=c.seed;p.c=k;p.g=0;p.w=state.weather==='rain'?state.day:0;sfx.ui();addXp('farm',1);save()}}));
+  opts.push({label:'Not now'});
+  dialog('Plant seeds','Water each plot once a day. It grows one step each night it was watered. Rain waters everything.',opts);
+}
+function water(p){if(!farmCheck())return;if(!useEnergy(1))return;p.w=state.day;float('watered','#8fc0e0');addXp('farm',1);beep([400,300],.05,'triangle',.04)}
+function harvest(p){if(!farmCheck())return;if(!useEnergy(2))return;const c=CROPS[p.c];const pay=Math.round(c.sell*(1+.05*L('farm'))*(gTier()>=2?1.2:1));p.c=null;p.g=0;addCoins(pay);addXp('farm',4+c.days);state.stats.harvested=(state.stats.harvested||0)+1;toast(`Wynn buys your ${c.n.toLowerCase()} for ${pay}c.`);if(Math.random()<.3)addRep(1);save()}
+function growCrops(){for(const p of state.plots){if(!p.c)continue;if(season()===3)continue;if(p.w===state.day||state.weather==='rain')p.g=Math.min(CROPS[p.c].days,p.g+1)}}
+function drawCrop(p,sx,sy){
+  if(!p.c)return;const c=CROPS[p.c],st=p.g/c.days;
+  if(p.w===state.day||state.weather==='rain'){ctx.fillStyle='rgba(30,20,10,.25)';ctx.fillRect(sx+1,sy+1,14,14)}
+  if(st<.34){px(ctx,sx+7,sy+8,2,4,'#4f9a45');px(ctx,sx+5,sy+7,2,2,'#6db557');px(ctx,sx+9,sy+7,2,2,'#6db557')}
+  else if(st<1){px(ctx,sx+7,sy+4,2,8,'#3f8a3a');px(ctx,sx+4,sy+5,4,3,'#57a54a');px(ctx,sx+9,sy+3,4,3,'#57a54a');px(ctx,sx+5,sy+9,3,2,'#6db557')}
+  else{if(p.c==='pumpkin'){px(ctx,sx+3,sy+6,10,8,c.c);px(ctx,sx+5,sy+6,1,8,'#c0601a');px(ctx,sx+9,sy+6,1,8,'#c0601a');px(ctx,sx+7,sy+4,2,3,'#3f8a3a')}
+    else if(p.c==='wheat'){for(let i=0;i<4;i++){px(ctx,sx+3+i*3,sy+4,1,10,'#c8a040');px(ctx,sx+2+i*3,sy+2,3,4,c.c)}}
+    else{px(ctx,sx+5,sy+8,6,5,c.c);px(ctx,sx+5,sy+11,6,2,'#a868b8');px(ctx,sx+6,sy+3,1,5,'#57a54a');px(ctx,sx+9,sy+3,1,5,'#57a54a')}
+    if(Math.floor(now*2)%2)px(ctx,sx+13,sy+1,2,2,'#fff')}
+}
+// --- adventure: the old mine
+let slimes=[],swing=0;player.inv=0;
+function spawnSlimes(){
+  slimes=[];const n=5+Math.min(5,Math.floor(L('combat')/2));
+  for(let i=0;i<n;i++){const x=rand(2,13)*T,y=rand(3,8)*T+8;slimes.push({x,y,hp:2+Math.floor(L('combat')/3),max:0,t:rand(0,9),vx:0,vy:0,c:pick(['#6ac04a','#4aa0c0','#c05a9a'])})}
+  for(const s of slimes)s.max=s.hp;
+  if(state.kingWeek!==week())slimes.push({x:8*T,y:3*T+10,hp:24,max:24,t:0,vx:0,vy:0,c:'#8a4ad0',king:1});
+}
+function mineEntry(){
+  if(player.carry){toast('Your arms are full.');return}
+  if(!inGuild('adventure')&&state.rank<3){dialog('The old mine','A rusty sign: "Closed by order of the Reeve. Adventurers\' Guild members and Burghers only."\n\nYou hear something squelching inside.');return}
+  enterScene('cave');
+}
+function strike(s){
+  if(swing>0)return;if(!useEnergy(2))return;swing=.18;
+  const dmg=1+Math.floor(L('combat')/3)+(state.rank>=4?2:0);s.hp-=dmg;beep([220,160],.05,'square',.05);
+  const d=Math.hypot(s.x-player.x,s.y-player.y)||1;s.x+=(s.x-player.x)/d*(s.king?4:14);s.y+=(s.y-player.y)/d*(s.king?4:14);float(`-${dmg}`,'#ffd45c',s.x,s.y-14);
+  if(s.hp<=0){slimes=slimes.filter(x=>x!==s);addXp('combat',s.king?40:5);
+    if(s.king){state.kingWeek=week();state.slainKing=true;const pay=inGuild('adventure')?100:40;addCoins(pay);addRep(5);toast('You defeated the Slime King! The village will hear of this.','#ffd45c');sfx.lvl()}
+    else{const pay=inGuild('adventure')?5+(gTier()>=1?2:0)+(gTier()>=2?3:0):0;if(pay)addCoins(pay);state.stats.slimes=(state.stats.slimes||0)+1;if(Math.random()<.2)addRep(1)}
+    if(!slimes.length)toast('The mine is clear for now. More slimes ooze in each time you return.')}
+}
+function updateSlimes(dt){
+  if(player.inv>0)player.inv-=dt;if(swing>0)swing-=dt;
+  for(const s of slimes){s.t+=dt;const dx=player.x-s.x,dy=player.y-s.y,d=Math.hypot(dx,dy);const sp=s.king?14:20;
+    if(d<80){s.vx=dx/d*sp;s.vy=dy/d*sp}else if(Math.random()<dt){s.vx=rand(-1,1)*12;s.vy=rand(-1,1)*12}
+    const hop=Math.sin(s.t*6)>0?1:.2,nx=s.x+s.vx*dt*hop,ny=s.y+s.vy*dt*hop;
+    if(!solidIn(Math.floor(nx/T),Math.floor(ny/T)))s.x=nx;if(!solidIn(Math.floor(s.x/T),Math.floor(ny/T)))s.y=ny;
+    if(d<(s.king?16:9)&&player.inv<=0){const hit=s.king?10:5;state.energy=Math.max(0,state.energy-hit);player.inv=1;float(`-${hit} energy`,'#e5604d');sfx.bad();
+      const kx=player.x+dx/(d||1)*14,ky=player.y+dy/(d||1)*14;if(!blocked(kx,player.y))player.x=kx;if(!blocked(player.x,ky))player.y=ky;
+      if(state.energy<=0){toast('Exhausted, you stagger out of the mine.','#e5604d');exitScene();return}}}
+}
+function drawSlime(s,ox,oy){
+  const X=Math.round(s.x-ox),Y=Math.round(s.y-oy),k=s.king?2:1,sq=Math.sin(s.t*6)>0?1:0,w=10*k+sq*2,h=8*k-sq*2;
+  px(ctx,X-w/2,Y-1,w,2,'rgba(0,0,0,.3)');
+  px(ctx,X-w/2,Y-h,w,h,s.c);px(ctx,X-w/2+1,Y-h-1,w-2,1,s.c);px(ctx,X-w/2+2,Y-h,2*k,2*k,'#ffffff88');px(ctx,X-w/2,Y-2,w,2,shade(s.c,-.3));
+  px(ctx,X-3*k,Y-h+3*k,2*k,2*k,'#1a1410');px(ctx,X+1*k,Y-h+3*k,2*k,2*k,'#1a1410');
+  if(s.king){px(ctx,X-6,Y-h-5,12,4,'#ffd45c');px(ctx,X-6,Y-h-8,2,3,'#ffd45c');px(ctx,X-1,Y-h-8,2,3,'#ffd45c');px(ctx,X+4,Y-h-8,2,3,'#ffd45c');px(ctx,X-1,Y-h-4,2,2,'#e5604d')}
+  if(s.hp<s.max){px(ctx,X-8,Y-h-4-(s.king?6:0),16,2,'#000a');px(ctx,X-8,Y-h-4-(s.king?6:0),Math.round(16*s.hp/s.max),2,'#e5604d')}
+}
+// --- property
+const ESTATES={
+  cottage:{n:'Riverside Cottage',price:200,need:1,bed:.9,base:4},
+  townhouse:{n:'Market Townhouse',price:600,need:2,bed:1,base:8},
+  manor:{n:'Hollowmere Manor',price:2000,need:3,bed:1,base:14},
+  castle:{n:'Hollowmere Castle',price:5000,need:5,bed:1,base:22},
+};
+const owns=id=>state.owned.includes(id);
+const castlePrice=()=>state.castleTaken?8000:ESTATES.castle.price;
+function estateMenu(){
+  const opts=['cottage','townhouse','manor'].map(id=>{const e=ESTATES[id];return {label:owns(id)?`${e.n} (yours)`:`Buy ${e.n}, ${e.price}c${state.rank<e.need?` (needs ${RANKS[e.need]})`:''}`,disabled:owns(id)||state.rank<e.need||state.coins<e.price,fn:()=>{state.coins-=e.price;state.owned.push(id);sfx.lvl();addRep(3);save();dialog('Deed signed',`Hollis seals the deed. ${e.n} is yours.\n\nIt is on the east side of the village. Sleep there for full energy and decorate it from the wardrobe inside.`,[{label:'Wonderful'}])}}});
+  opts.push({label:'Back',fn:()=>talk('hollis')});
+  dialog('Property deeds','"Land is the only wealth that doesn\'t walk away." Properties are on the east side. The castle is sold by its steward, at the end of the east road.',opts);
+}
+function castleMenu(){
+  if(owns('castle')){dialog('Steward Aldric','"My lord. The castle is in order. Your throne awaits, and the bed is aired."');return}
+  const p=castlePrice();
+  dialog('Steward Aldric',`The old steward bows. "Hollowmere Castle has waited thirty years for a lord worthy of it."${state.castleTaken?`\n\n"${state.castleTaken} claimed it first, but would sell to you... at a price."`:''}\n\nPrice: ${p}c. Only a Lord may buy it, and they must be loved by the people (3 friends at 8 hearts).`,[
+    {label:`Buy Hollowmere Castle (${p}c)`,disabled:state.rank<5||state.coins<p||friends8()<3,fn:()=>{state.coins-=p;state.owned.push('castle');save();promote(6,'Noble',`The bells of Hollowmere ring for the first time in thirty years. The crown names you ${state.name}, Noble of Hollowmere.\n\nFrom straw bed to castle. You did it.`,'Income of 100c a day. You can keep playing as long as you like.',()=>{})}},
+    {label:'Leave'}]);
+}
+const friends8=()=>Object.keys(PEOPLE).filter(id=>hearts(id)>=8).length;
+// --- ranks
+function rankReq(){
+  const r=state.rank,best=Math.max(...Object.keys(SKILLS).map(L));
+  if(r===0)return {to:'Freeman',fee:40,where:"the Reeve's Hall (8 am to 6 pm)",c:checks()};
+  if(r===1)return {to:'Guildsman',where:'the Guild Hall: join any guild (60c dues)',c:[{t:'Join a guild at the Guild Hall (east district)',ok:!!state.guild},{t:`Save ${GUILD_DUES}c for dues (now ${state.coins})`,ok:state.coins>=GUILD_DUES}],guild:1};
+  if(r===2)return {to:'Burgher',fee:150,where:"the Reeve's Hall",c:[{t:'Own a house (buy one from the Reeve)',ok:state.owned.some(o=>o!=='castle')},{t:`Journeyman in your guild (${state.guild?SKILLS[GUILDS[state.guild].skill]+' '+L(GUILDS[state.guild].skill):'no guild'} of 4)`,ok:gTier()>=1},{t:`Reputation 60 (now ${state.rep})`,ok:state.rep>=60},{t:`Pay 150c (now ${state.coins})`,ok:state.coins>=150}]};
+  if(r===3)return {to:'Knight',fee:300,where:"the Reeve's Hall",c:[{t:'Defeat the Slime King in the old mine',ok:!!state.slainKing},{t:`Reputation 100 (now ${state.rep})`,ok:state.rep>=100},{t:`4 hearts with Reeve Hollis (now ${hearts('hollis')})`,ok:hearts('hollis')>=4},{t:`Pay 300c (now ${state.coins})`,ok:state.coins>=300}]};
+  if(r===4)return {to:'Lord',fee:500,where:"the Reeve's Hall",c:[{t:'Own Hollowmere Manor',ok:owns('manor')},{t:`Reputation 150 (now ${state.rep})`,ok:state.rep>=150},{t:`Any skill at level 7 (best ${best})`,ok:best>=7},{t:`Pay 500c (now ${state.coins})`,ok:state.coins>=500}]};
+  if(r===5)return {to:'Noble',where:'Hollowmere Castle, at the end of the east road',c:[{t:`Buy the castle from Steward Aldric (${castlePrice()}c, now ${state.coins})`,ok:state.coins>=castlePrice()},{t:`3 friends at 8 hearts (now ${friends8()})`,ok:friends8()>=3}],castle:1};
+  return null;
+}
+const RANK_PERK={1:'+10 max energy, and you may hold two jobs.',2:'+10 max energy.',3:'+10 max energy, and you may enter the old mine.',4:'+10 max energy and +2 damage with your sword.',5:'An income of 30c a day from your lands.',6:'An income of 100c a day.'};
+function hallMenu(){
+  const q=rankReq();
+  if(!q){dialog("Reeve's Hall",'"My lord. There is nothing higher in this land, save the crown itself."',[{label:'Back',fn:()=>talk('hollis')}]);return}
+  const lines=q.c.map(x=>(x.ok?'✔ ':'✘ ')+x.t).join('\n');
+  if(q.guild||q.castle){dialog("Reeve's Hall",`"Your next step is ${q.to}. That is not mine to grant. Go to ${q.where}."\n\n${lines}`,[{label:'Back',fn:()=>talk('hollis')}]);return}
+  dialog("Reeve's Hall",`Reeve Hollis opens the great ledger. "You would be a ${q.to}? Let's see."\n\n${lines}\n\nPerk: ${RANK_PERK[state.rank+1]}`,[
+    {label:`Swear the ${q.to}'s oath and pay ${q.fee}c`,disabled:!q.c.every(x=>x.ok),fn:()=>rankUp(q)},
+    {label:'Back',fn:()=>talk('hollis')}]);
+}
+const RANK_TEXT={1:'Reeve Hollis stamps the ledger. You are no longer nobody.',3:'The guilds and the Reeve together name you a Burgher: a citizen of property and standing.',4:'The lord\'s envoy taps your shoulders with a blade. "Rise, Sir Knight." Even Edric Vane looks impressed.',5:'The envoy grants you the lands of Hollowmere Manor. You are a Lord, with tenants and taxes of your own.'};
+function rankUp(q){
+  state.coins-=q.fee;const nr=state.rank+1;
+  promote(nr,q.to,RANK_TEXT[nr],RANK_PERK[nr],()=>{if(nr<=4)state.maxE+=10});
+}
+function promote(nr,name,text,perk,fn){
+  const old=RANKS[state.rank];state.rank=nr;fn&&fn();state.energy=state.maxE;addRep(5);save();sfx.lvl();setTimeout(sfx.lvl,450);
+  const b=$('banner');b.innerHTML=`You are a ${name}<small>${old} → ${name}</small>`;b.style.opacity=1;setTimeout(()=>b.style.opacity=0,3500);
+  setTimeout(()=>dialog(`${name} of the village`,`${text}\n\nPerk: ${perk}\n\nIt took you ${state.day} day${state.day>1?'s':''}.${nr===6?'':`\nNext: ${RANKS[nr+1]}. Your goal panel shows how.`}`),1200);
+}
+// --- rivals
+function updateRivals(){
+  for(const r of state.rivals){r.p+=rand(.4,1.2);const th=[0,5,12,22,34,50,70];let nr=0;th.forEach((t,i)=>{if(r.p>=t)nr=i});
+    if(nr>r.rank){r.rank=nr;toast(`${r.n} has become a ${RANKS[nr]}!`,'#c8a0ff');if(nr===6&&!owns('castle')&&!state.castleTaken){state.castleTaken=r.n;toast(`${r.n} bought Hollowmere Castle! It will cost you more now.`,'#e5604d')}}}
+}
+// --- random events
+const EVENTS={
+  barge:{n:'Big barge',line:'A huge barge has docked. Bram pays double for crates today!'},
+  market:{n:'Market day',line:'It is market day! Selling goods to Fen pays 25% more.'},
+  festival:{n:'Festival',line:'Festival day! Drink from the well for +40 energy and +2 reputation.'},
+  sickhorse:{n:'Sick horse',line:'One of Odo\'s horses is sick. Stable work pays double today.'},
+  thief:{n:'Pickpocket',line:'',run:()=>{const l=Math.min(30,Math.floor(state.coins*.1));state.coins-=l;return l?`A pickpocket got you in the night! You lost ${l}c.`:'Someone rifled your pockets in the night, but they were empty.'}},
+  purse:{n:'Lucky find',line:'',run:()=>{const g=10+(Math.random()*16|0);state.coins+=g;return `You found a lost purse in the road with ${g}c inside!`}},
+  storm:{n:'Storm',line:'A storm rolls in. Fish bite like mad in the rain.',run:()=>{state.weather='rain';return ''}},
+};
+function rollEvent(){state.event=null;if(Math.random()<.4){const k=pick(Object.keys(EVENTS));state.event=k;const e=EVENTS[k];const extra=e.run?e.run():'';return extra||e.line}return ''}
+// --- aging & inheritance
+function ageUp(){
+  if(state.day%7!==1)return '';
+  state.age++;let msg=`A new season: ${SEASONS[season()]}. You are now ${state.age}.`;
+  if(state.age>=55&&Math.random()<.25){setTimeout(inherit,1500);msg+=''}
+  else if(state.age>=50)msg+=' Your bones ache in the mornings. Think about your legacy.';
+  return msg;
+}
+function inherit(reason){
+  const old=state.name,heir=pick(FIRST)+' '+state.name.split(' ').slice(1).join(' ');
+  state.name=heir;state.age=18;state.coins=Math.floor(state.coins*.8);for(const k in state.xp)state.xp[k]=Math.floor(state.xp[k]/2);for(const id in state.rel)state.rel[id].pts=Math.floor(state.rel[id].pts/2);
+  state.generation=(state.generation||1)+1;state.look={...state.look,hair:pick(HAIR),skin:pick(SKIN)};delete state.look._k;save();
+  dialog('A new generation',`${reason||`${old} has passed away peacefully in their sleep.`}\n\nTheir heir, ${heir}, inherits the family name, rank (${RANKS[state.rank]}), property and 80% of the coins. Skills and friendships start at half.\n\nGeneration ${state.generation} of your house begins.`,[{label:'Carry on the legacy'}]);
+}
+// --- daily tick (called from sleep)
+function dailyTick(){
+  const msgs=[];
+  growCrops();rollPrices();updateRivals();
+  const ev=rollEvent();if(ev)msgs.push(ev);
+  const a=ageUp();if(a)msgs.push(a);
+  if(state.rank>=5){const inc=state.rank>=6?100:30;state.coins+=inc;msgs.push(`Your lands pay you ${inc}c in rent and taxes.`)}
+  if(state.rank>=1&&state.day%7===1&&state.rank<6){/* weekly reminder */}
+  return msgs.join('\n');
+}
+// --- extra scenes
+Object.assign(SCENES,{
+  guild:{name:'The Guild Hall',w:11,h:8,door:5,out:[44,8],floor:'check',wall:'#d8cdb4',fixed:[
+    {k:'desk',x:4,y:3,w:3,h:1,act:()=>talk('ysolde'),label:'Talk to Guildmistress Ysolde'},{k:'npc',x:5,y:2,c:{skin:'#f1c9a0',hair:'#3a3a3a',shirt:'#6a4a8a',pants:'#3a2a4a'},dir:0},
+    {k:'shelf',x:1,y:2},{k:'shelf',x:9,y:2},{k:'banner',x:2,y:1,wall:1},{k:'banner',x:8,y:1,wall:1},{k:'window',x:4,y:1,wall:1},{k:'window',x:6,y:1,wall:1},
+    {k:'table',x:2,y:5},{k:'stool',x:1,y:5},{k:'table',x:8,y:5},{k:'stool',x:9,y:5}]},
+  library:{name:'The Library',w:11,h:8,door:5,out:[51,8],floor:'plank',wall:'#c8bca0',fixed:[
+    {k:'shelf',x:1,y:2},{k:'shelf',x:2,y:2},{k:'shelf',x:3,y:2},{k:'shelf',x:7,y:2},{k:'shelf',x:8,y:2},{k:'shelf',x:9,y:2},
+    {k:'desk',x:4,y:3,w:3,h:1,act:()=>talk('pim'),label:'Talk to Scholar Pim'},{k:'npc',x:5,y:2,c:{skin:'#d9a77c',hair:'#e2c26f',shirt:'#3a6a5a',pants:'#2a3a3a'},dir:0},
+    {k:'lectern',x:2,y:5,act:copyStart,label:'Copy a manuscript'},{k:'lectern',x:8,y:5,act:copyStart,label:'Copy a manuscript'},{k:'candle',x:5,y:5,light:1},{k:'window',x:5,y:1,wall:1}]},
+  smithy:{name:'The Smithy',w:10,h:7,door:4,out:[58,7],floor:'stone',wall:'#8a8078',fixed:[
+    {k:'forge',x:1,y:2,w:2,h:1,light:1},{k:'anvil',x:4,y:3,act:forgeStart,label:'Work the anvil'},{k:'tub',x:1,y:4},
+    {k:'npc',x:7,y:2,c:{skin:'#a8714a',hair:'#2b1c12',shirt:'#5a4a3a',pants:'#2a2a2a',beard:1},dir:0,act:()=>talk('brannoc'),label:'Talk to Brannoc the Smith'},
+    {k:'barrel',x:8,y:2},{k:'crate',x:8,y:4},{k:'crate',x:8,y:5}]},
+  cottage:{name:'Riverside Cottage',w:9,h:7,door:4,out:[43,18],home:'cottage',fixed:[
+    {k:'roombed',x:7,y:2,w:1,h:2,act:()=>bedMenu('cottage'),label:'Your bed'},{k:'wardrobe',x:1,y:2,act:()=>decorMenu('cottage'),label:'Decorate your home'},{k:'window',x:3,y:1,wall:1},{k:'fire',x:5,y:1,w:2,h:1,wall:1,light:1}]},
+  townhouse:{name:'Market Townhouse',w:11,h:8,door:5,out:[51,18],home:'townhouse',fixed:[
+    {k:'roombed',x:9,y:2,w:1,h:2,act:()=>bedMenu('townhouse'),label:'Your bed'},{k:'wardrobe',x:1,y:2,act:()=>decorMenu('townhouse'),label:'Decorate your home'},{k:'window',x:3,y:1,wall:1},{k:'window',x:8,y:1,wall:1},{k:'fire',x:5,y:1,w:2,h:1,wall:1,light:1}]},
+  manor:{name:'Hollowmere Manor',w:15,h:9,door:7,out:[59,18],home:'manor',fixed:[
+    {k:'roombed',x:13,y:2,w:1,h:2,act:()=>bedMenu('manor'),label:'Your bed'},{k:'wardrobe',x:1,y:2,act:()=>decorMenu('manor'),label:'Decorate your manor'},{k:'fire',x:6,y:1,w:2,h:1,wall:1,light:1},
+    {k:'window',x:3,y:1,wall:1},{k:'window',x:11,y:1,wall:1},{k:'banner',x:5,y:1,wall:1},{k:'banner',x:9,y:1,wall:1}]},
+  castle:{name:'Hollowmere Castle',w:19,h:11,door:9,out:[62,9],home:'castle',floor:'stone',fixed:[
+    {k:'throne',x:9,y:2,act:castleMenu,label:'The throne of Hollowmere'},{k:'npc',x:7,y:3,c:{skin:'#f1c9a0',hair:'#cfcfcf',shirt:'#2a2a3a',pants:'#1a1a2a'},dir:0,act:castleMenu,label:'Talk to Steward Aldric'},
+    {k:'roombed',x:17,y:2,w:1,h:2,act:()=>owns('castle')?bedMenu('castle'):dialog('Royal bed','"That bed is for the lord of the castle," says Aldric.'),label:'The great bed'},
+    {k:'wardrobe',x:1,y:2,act:()=>owns('castle')?decorMenu('castle'):dialog('Wardrobe','Locked. Aldric has the key.'),label:'Decorate the castle'},
+    {k:'fire',x:4,y:1,w:2,h:1,wall:1,light:1},{k:'fire',x:13,y:1,w:2,h:1,wall:1,light:1},{k:'banner',x:7,y:1,wall:1},{k:'banner',x:11,y:1,wall:1},{k:'window',x:2,y:1,wall:1},{k:'window',x:16,y:1,wall:1},
+    {k:'pillar',x:5,y:5},{k:'pillar',x:13,y:5},{k:'pillar',x:5,y:8},{k:'pillar',x:13,y:8}]},
+  cave:{name:'The Old Mine',w:16,h:10,door:8,out:[38,4],floor:'cave',wall:'#3a3430',cave:1,fixed:[
+    {k:'rock',x:3,y:3},{k:'rock',x:12,y:4},{k:'rock',x:6,y:6},{k:'rock',x:10,y:7},{k:'rock',x:1,y:7},{k:'crystal',x:14,y:2,light:1},{k:'crystal',x:2,y:5,light:1},{k:'crystal',x:9,y:5,light:1}]},
+  h_tilda:{name:"Tilda's house",w:8,h:6,door:3,out:[25,17],floor:'rush',wall:'#e8c8c8',fixed:[{k:'roombed',x:6,y:2,w:1,h:2},{k:'table',x:2,y:3},{k:'stool',x:1,y:3},{k:'plant',x:1,y:2},{k:'window',x:3,y:1,wall:1},{k:'painting',x:5,y:1,wall:1}]},
+  h_pell:{name:"Pell's house",w:8,h:6,door:3,out:[31,17],floor:'plank',wall:'#c8c0a8',fixed:[{k:'roombed',x:6,y:2,w:1,h:2},{k:'shelf',x:1,y:2},{k:'stool',x:3,y:3},{k:'banner',x:4,y:1,wall:1},{k:'window',x:2,y:1,wall:1}]},
+  h_mae:{name:"Mae's cottage",w:8,h:6,door:3,out:[51,23],floor:'plank',wall:'#d8d0c0',fixed:[{k:'roombed',x:6,y:2,w:1,h:2},{k:'barrel',x:1,y:2},{k:'table',x:3,y:3},{k:'stool',x:2,y:3},{k:'window',x:3,y:1,wall:1},{k:'painting',x:5,y:1,wall:1}]},
+});
+for(const s of Object.values(SCENES))for(const o of s.fixed){o.w=o.w||1;o.h=o.h||1}
+FLOORT.cave=mk(16,16,g=>{speckle(g,'#4a4440',['#3a3430','#5a544e','#433d39'],40,77);px(g,3,4,3,2,'#5e5852');px(g,10,11,2,2,'#5e5852')});
+TILE.soil=mk(16,16,g=>{px(g,0,0,16,16,'#6b4a2a');for(let y=1;y<16;y+=4){px(g,0,y,16,2,'#5a3c20');px(g,0,y+2,16,1,'#7d5a36')}speckle;});
+function drawFixedExtra(o,X,Y,dark){
+  const g=ctx;
+  switch(o.k){
+    case 'anvil':px(g,X+2,Y+14,12,2,'rgba(0,0,0,.3)');px(g,X+5,Y+9,6,6,'#3a3a40');px(g,X+2,Y+5,13,4,'#5a5a62');px(g,X+2,Y+5,13,1,'#8a8a96');px(g,X,Y+6,3,2,'#5a5a62');if(mini&&mini.type==='forge'){px(g,X+6,Y+3,5,2,'#ff9a3a')}return true;
+    case 'forge':{px(g,X,Y,o.w*T,16,'#6a6058');px(g,X,Y,o.w*T,2,'#8a8078');px(g,X+4,Y+4,o.w*T-8,9,'#1a1210');const f=Math.floor(now*10)%3;px(g,X+6,Y+8-f,6,5+f,'#e5604d');px(g,X+13,Y+7+f,8,6-f,'#ffb03a');px(g,X+10,Y+10,10,3,'#ffd45c');px(g,X+8,Y-12,o.w*T-16,12,'#4a4440');return true}
+    case 'lectern':px(g,X+3,Y+14,10,2,'rgba(0,0,0,.25)');px(g,X+6,Y+8,4,7,'#6e4626');px(g,X+2,Y+3,12,6,'#8a5a32');px(g,X+3,Y+2,10,4,'#f0e6d0');px(g,X+8,Y+2,1,4,'#c8b898');px(g,X+4,Y+3,3,1,'#8a8070');px(g,X+9,Y+4,3,1,'#8a8070');return true;
+    case 'candle':case 'plant':case 'painting':drawFurn(o.k,X,Y);return true;
+    case 'throne':px(g,X+1,Y-10,14,26,'#8a6a2a');px(g,X+3,Y-8,10,16,'#a8433a');px(g,X+1,Y+8,14,7,'#8a6a2a');px(g,X+1,Y-10,14,2,'#ffd45c');px(g,X+6,Y-13,4,3,'#ffd45c');px(g,X+3,Y+6,10,3,'#c85a4a');return true;
+    case 'pillar':px(g,X+3,Y-16,10,31,'#b8b0a0');px(g,X+3,Y-16,3,31,'#d0c8b8');px(g,X+11,Y-16,2,31,'#8a8478');px(g,X+1,Y+12,14,3,'#8a8478');px(g,X+1,Y-18,14,3,'#8a8478');return true;
+    case 'rock':px(g,X+1,Y+4,14,11,'#5a544e');px(g,X+3,Y+2,9,4,'#6a645e');px(g,X+3,Y+3,4,2,'#7a746e');px(g,X+1,Y+13,14,2,'#2a2420');return true;
+    case 'crystal':{const pulse=Math.floor(now*2)%2;px(g,X+6,Y+2,3,12,'#8ad0ff');px(g,X+3,Y+6,3,8,'#6ab0e8');px(g,X+9,Y+5,3,9,'#6ab0e8');px(g,X+7,Y+3,1,8,pulse?'#ffffff':'#c8ecff');px(g,X+2,Y+13,12,2,'#3a3430');return true}
+  }
+  return false;
+}
+function drawPropExtra(p,sx,sy,dark){
+  if(p.k==='stall'){px(ctx,sx,sy+14,32,2,'rgba(0,0,0,.25)');px(ctx,sx+1,sy+6,30,9,'#8a5a32');px(ctx,sx+1,sy+6,30,1,'#a4723f');px(ctx,sx+2,sy-9,2,16,'#5e3c1e');px(ctx,sx+28,sy-9,2,16,'#5e3c1e');
+    for(let i=0;i<8;i++)px(ctx,sx-1+i*4,sy-12,4,6,i%2?'#f0e6d0':(p.col||'#c84a3a'));px(ctx,sx-1,sy-7,34,1,'#5e3c1e');
+    px(ctx,sx+4,sy+3,5,4,'#d8b65a');px(ctx,sx+11,sy+3,5,4,'#8a6aa8');px(ctx,sx+18,sy+2,4,5,'#a84a3a');px(ctx,sx+24,sy+3,5,4,'#6aa86a');return true}
+  if(p.k==='cave'){px(ctx,sx-8,sy-6,32,22,'#6a645e');px(ctx,sx-6,sy-9,26,6,'#7a746e');px(ctx,sx-4,sy-10,10,3,'#8a847e');px(ctx,sx+2,sy+2,12,14,'#120c08');px(ctx,sx+3,sy,10,3,'#120c08');px(ctx,sx+1,sy+2,1,14,'#4a3020');px(ctx,sx+14,sy+2,1,14,'#4a3020');px(ctx,sx+1,sy+1,14,2,'#6e4626');px(ctx,sx-8,sy+14,32,2,'rgba(0,0,0,.3)');return true}
+  if(p.k==='sign'){px(ctx,sx+7,sy+2,2,13,'#5e3c1e');px(ctx,sx,sy-2,16,7,'#c9a56b');px(ctx,sx,sy-2,16,1,'#e2cc92');px(ctx,sx+12,sy-3,4,9,'#c9a56b');px(ctx,sx+2,sy,8,1,'#5e3c1e');px(ctx,sx+2,sy+2,6,1,'#5e3c1e');px(ctx,sx+3,sy-8,4,5,'#8a8580');px(ctx,sx+2,sy-9,2,2,'#8a8580');px(ctx,sx+6,sy-9,2,2,'#8a8580');return true}
+  if(p.k==='scarecrow'){px(ctx,sx+7,sy-4,2,19,'#6e4626');px(ctx,sx+1,sy,14,2,'#6e4626');px(ctx,sx+4,sy+1,8,7,'#8a6a3a');px(ctx,sx+5,sy-8,6,6,'#e0c070');px(ctx,sx+4,sy-9,8,2,'#5a4a2a');px(ctx,sx+6,sy-6,1,1,'#1a1410');px(ctx,sx+9,sy-6,1,1,'#1a1410');return true}
+  return false;
+}
+function seasonTint(){
+  const s=season();
+  if(s===1){ctx.fillStyle='rgba(255,220,120,.06)';ctx.fillRect(0,0,VW,VH)}
+  if(s===2){ctx.fillStyle='rgba(210,110,40,.13)';ctx.fillRect(0,0,VW,VH)}
+  if(s===3){ctx.fillStyle='rgba(225,235,250,.2)';ctx.fillRect(0,0,VW,VH);ctx.fillStyle='rgba(255,255,255,.85)';for(const d of drops){const X=Math.round(d.x+Math.sin(now+d.s*9)*6),Y=Math.round((d.y*.35+now*20*d.s)%VH);ctx.fillRect(X,Y,2,2)}}
+}
+const TREE_SEASON={};
+function treeSprite(v){
+  const s=state?season():0;if(s===0||s===1||v===2&&s!==3)return TREE[v];
+  const key=s+'_'+v;if(TREE_SEASON[key])return TREE_SEASON[key];
+  const W0=TREE[v].width,H0=TREE[v].height;const c=mk(W0,H0,g=>{g.drawImage(TREE[v],0,0);const d=g.getImageData(0,0,W0,H0),a=d.data;
+    for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const r=a[i],gg=a[i+1],b=a[i+2];if(gg>r+15&&gg>b){if(s===2){a[i]=Math.min(255,gg*1.25+30);a[i+1]=Math.round(gg*.7);a[i+2]=Math.round(b*.5)}else{const l=(r+gg+b)/3;if(l>70&&(i/4)%3!==0){a[i]=a[i+1]=235;a[i+2]=245}else{a[i]=Math.round(l*.8);a[i+1]=Math.round(l*.9);a[i+2]=Math.round(l)}}}}
+    g.putImageData(d,0,0)});
+  TREE_SEASON[key]=c;return c;
 }
 
 // ===================== weather, wildlife, requests =====================
@@ -950,6 +1357,12 @@ addEventListener('keydown',e=>{
     else if(/^Digit[1-9]$/.test(e.code)){choose(+e.code.slice(5)-1)}
     return;
   }
+  if(mini){
+    if(['KeyE','Space','Enter'].includes(e.code)){if(!e.repeat)miniAct();e.preventDefault()}
+    else if(KMAP[e.code]){if(!e.repeat)miniArrow(KMAP[e.code]);e.preventDefault()}
+    else if(e.code==='Escape'){mini=null;toast('You stop working.')}
+    return;
+  }
   if(placing){
     if(KMAP[e.code]){keys[KMAP[e.code]]=1;e.preventDefault()}
     else if(['KeyE','Space','Enter'].includes(e.code)){if(!e.repeat)placeConfirm();e.preventDefault()}
@@ -965,12 +1378,13 @@ addEventListener('keyup',e=>{if(KMAP[e.code])keys[KMAP[e.code]]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 for(const b of document.querySelectorAll('#touch button')){
   const k=b.dataset.k;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='act'){dlg?choose(dlg.sel):act()}else if(k==='led'){if(placing){placing=null;toast('Cancelled. It stays in storage.')}else if(!dlg)ledger()}else keys[k]=1});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(mini&&!dlg){if(k==='act')miniAct();else if(k==='led')mini=null;else miniArrow(k);return}if(k==='act'){dlg?choose(dlg.sel):act()}else if(k==='led'){if(placing){placing=null;toast('Cancelled. It stays in storage.')}else if(!dlg)ledger()}else keys[k]=1});
   for(const ev of ['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>{if(keys[k]!==undefined)keys[k]=0});
 }
 if(matchMedia('(pointer:coarse)').matches){$('touch').hidden=false;document.body.classList.add('touch')}
 function act(){
   if(paused||!started)return;
+  if(mini){miniAct();return}
   if(placing){placeConfirm();return}
   if(fishing){fishAct();return}
   if(player.busy)return;
@@ -985,9 +1399,11 @@ function ledger(){
     `<div style="margin-top:.5em"><b>Jobs</b><br>${Object.keys(JOBS).map(j=>`${PEOPLE[JOBS[j].boss].name}: ${JOBS[j].titles[tier(j)]}${holds(j)?' (current)':''}, ${state.jobs[j].done} tasks`).join('<br>')}</div>`+
     `<div style="margin-top:.5em"><b>Friends</b><br>${Object.keys(PEOPLE).map(id=>{const k=rel(id).known||{};const lv=Object.keys(k).filter(x=>k[x]==='love').map(x=>ITEMS[x].n.toLowerCase());return `${PEOPLE[id].name} ♥ ${hearts(id)}${lv.length?` · loves ${lv.join(', ')}`:''}`}).join('<br>')}</div>`+
     `<div style="margin-top:.5em"><b>Bag</b><br>${invCount()?Object.entries(state.inv).map(([k,n])=>`${ITEMS[k].n} x${n}`).join(', '):'Empty. Buy goods from Greta, pick wildflowers, or find things while working.'}</div>`+
+    `<div style="margin-top:.5em"><b>Life</b><br>Age ${state.age} · Generation ${state.generation||1} · ${state.guild?`${GTITLES[gTier()]} of the ${GUILDS[state.guild].n}`:'No guild'}<br>Property: ${state.owned.length?state.owned.map(o=>ESTATES[o].n).join(', '):'none yet'}${state.room>0?' · room at the inn':''}</div>`+
+    `<div style="margin-top:.5em"><b>Rivals</b><br>${state.rivals.map(r=>`${r.n}: ${RANKS[r.rank]}`).join('<br>')}</div>`+
     `<div style="margin-top:.5em;opacity:.85">Crates hauled ${state.stats.crates} · Fish caught ${state.stats.fish} · Muck shoveled ${state.stats.muck} · Horses groomed ${state.stats.groom}</div>`+
     `<div style="margin-top:.5em;opacity:.7">Move: WASD or arrows. Use: E or Space. Book: L or Tab.</div>`;
-  dialog(state.name,el,[{label:'Close'},{label:'Start a new life (erases this save)',fn:()=>dialog('Start over?','This erases your current life.',[{label:'Yes, start over',fn:()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}location.reload()}},{label:'No'}])}]);
+  dialog(state.name,el,[{label:'Close'},...(state.age>=40?[{label:'Retire and pass everything to your heir',fn:()=>dialog('Retire?',`Pass the family name to your heir? They start at 18 with your rank and property, 80% of the coins and half the skills.`,[{label:'Yes, retire',fn:()=>inherit(`${state.name} retires to a quiet chair by the fire.`)},{label:'Not yet'}])}]:[]),{label:'Start a new life (erases this save)',fn:()=>dialog('Start over?','This erases your current life.',[{label:'Yes, start over',fn:()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}location.reload()}},{label:'No'}])}]);
 }
 
 // ===================== update =====================
@@ -1022,6 +1438,8 @@ function update(dt){
   if(h>=26){sleep('shack',true);return}
   if(h<20&&state.time-lastMuck>45){lastMuck=state.time;spawnMuck()}
 
+  updateMini(dt);if(mini){player.moving=false;return}
+  if(scene&&scene.cave){updateSlimes(dt);if(!scene)return}
   if(placing){updatePlacing(dt);player.moving=false;return}
   // fishing
   if(fishing){
@@ -1062,6 +1480,7 @@ function darkness(){
 const isG=(a,b)=>inMap(a,b)&&(ground[gi(a,b)]===GR||ground[gi(a,b)]===FLW);
 function drawGroundTile(x,y,sx,sy){
   const i=gi(x,y),t=ground[i],v=variant[i];
+  if(t===TL){ctx.drawImage(TILE.soil,sx,sy);if(state&&state.plots)drawCrop(plotAt(x,y),sx,sy);return}
   let img=t===PA?TILE.path[v%2]:t===WA?TILE.water:t===PL?TILE.plank:t===SA?TILE.sand:t===FLW?TILE.flower[v%2]:TILE.grass[v];
   ctx.drawImage(img,sx,sy);
   if(t===PA||t===SA){
@@ -1130,16 +1549,21 @@ function buildingArt(b,night){
     if(b.icon){const sx=b.door[0]*T-b.x*T+X+19,sy=wy+2;px(g,sx-6,sy,12,2,'#3e2814');px(g,sx-5,sy+2,1,3,'#3e2814');px(g,sx+4,sy+2,1,3,'#3e2814');px(g,sx-6,sy+5,12,10,'#c9a56b');px(g,sx-6,sy+5,12,1,'#e2cc92');px(g,sx-6,sy+14,12,1,'#8a6a3a');
       if(b.icon==='mug'){px(g,sx-3,sy+7,5,6,'#e8e0d0');px(g,sx+2,sy+8,1,3,'#e8e0d0');px(g,sx-3,sy+7,5,1,'#fff');px(g,sx-2,sy+9,3,3,'#d8a040')}
       if(b.icon==='seal'){px(g,sx-2,sy+7,5,5,'#b8453a');px(g,sx-1,sy+12,1,2,'#b8453a');px(g,sx+1,sy+12,1,2,'#b8453a');px(g,sx-1,sy+8,2,2,'#e5604d')}
-      if(b.icon==='crate')drawCrate(g,sx-3,sy+7,7);}
+      if(b.icon==='crate')drawCrate(g,sx-3,sy+7,7);
+      if(b.icon==='guild'){px(g,sx-3,sy+7,6,6,'#6a4a8a');px(g,sx-2,sy+8,4,4,'#ffd45c');px(g,sx-1,sy+9,2,2,'#6a4a8a')}
+      if(b.icon==='book'){px(g,sx-4,sy+7,8,6,'#3a6a5a');px(g,sx-4,sy+7,8,1,'#f0e6d0');px(g,sx,sy+7,1,6,'#f0e6d0')}
+      if(b.icon==='anvil'){px(g,sx-3,sy+8,7,2,'#4a4a50');px(g,sx-1,sy+10,3,3,'#4a4a50');px(g,sx-4,sy+8,1,1,'#4a4a50')}}
   },false);
 }
 function drawBuilding(b,ox,oy,dark){
   const X=b.x*T-ox,Y=b.y*T-oy,W=b.w*T,H=b.h*T;
   ctx.fillStyle='rgba(20,30,10,.22)';ctx.fillRect(X+W+4,Y+6,6,H-4);ctx.fillRect(X+6,Y+H,W+4,4);
   ctx.drawImage(buildingArt(b,dark>.2),X-8,Y-16);
+  if(b.sale&&state&&!owns(b.id)){const dx=b.door[0]*T-ox+16,dy=Y+H-2;px(ctx,dx+7,dy-4,2,10,'#5e3c1e');px(ctx,dx+1,dy-10,14,8,'#f0e6d0');px(ctx,dx+1,dy-10,14,1,'#c84a3a');px(ctx,dx+5,dy-8,6,4,'#ffd45c');px(ctx,dx+7,dy-7,2,2,'#c8a040')}
   if(b.chimney){const s=(now*8)%14;for(const k of [0,7]){const ss=(s+k)%14;ctx.fillStyle=`rgba(225,225,225,${.55-ss/28})`;ctx.fillRect(X+W-19+Math.round(Math.sin(now*2+k)*2+ss*.3),Y-14-ss,3+(ss>7?1:0),3+(ss>7?1:0))}}
 }
 function drawProp(p,sx,sy,dark){
+  if(drawPropExtra(p,sx,sy,dark))return;
   if(p.k==='crates'){px(ctx,sx,sy+14,16,2,'rgba(0,0,0,.25)');drawCrate(ctx,sx,sy+2,14);drawCrate(ctx,sx+3,sy-8,11)}
   if(p.k==='well'){px(ctx,sx,sy+14,16,2,'rgba(0,0,0,.25)');px(ctx,sx+1,sy+4,14,11,'#8a8a90');for(let y=0;y<11;y+=3){px(ctx,sx+1,sy+4+y,14,1,'#6e6e76');for(let x=(y/3)%2?2:5;x<14;x+=6)px(ctx,sx+1+x,sy+4+y,1,3,'#6e6e76')}px(ctx,sx+1,sy+4,14,1,'#b0b0b8');
     px(ctx,sx+3,sy+5,10,3,'#16263a');px(ctx,sx+2,sy-7,2,12,'#5e3c1e');px(ctx,sx+12,sy-7,2,12,'#5e3c1e');px(ctx,sx+2,sy-7,1,12,'#7a5030');
@@ -1154,7 +1578,7 @@ function drawProp(p,sx,sy,dark){
     if(state&&state.requests&&state.requests.some(r=>!r.done)&&Math.floor(now*2)%2){px(ctx,sx+7,sy-12,2,5,'#ffd45c');px(ctx,sx+7,sy-6,2,2,'#ffd45c')}}
 }
 function render(){
-  if(started&&scene){renderInterior();return}
+  if(started&&scene){renderInterior();drawMini();return}
   const tx=started?player.x:200+Math.sin(titlePan*.12)*120, ty=started?player.y-8:180+Math.cos(titlePan*.09)*50;
   cam.x=Math.round(clamp(tx-VW/2,0,MW*T-VW));cam.y=Math.round(clamp(ty-VH/2,0,MH*T-VH));
   const ox=cam.x,oy=cam.y,dark=darkness();
@@ -1167,7 +1591,7 @@ function render(){
     px(ctx,X-1,Y-1+dip,3,3,'#e5604d');px(ctx,X-1,Y-1+dip,3,1,'#fff');if(fishing.state==='bite'){const r=(fishing.t*20)%8;ctx.strokeStyle='#cfe8f5';ctx.strokeRect(X-2-r,Y-r/2,4+r*2,2+r)}}
   // sorted objects
   const objs=[];
-  for(const t of trees)objs.push({y:t.y*T+15,d:()=>{ctx.fillStyle='rgba(10,30,10,.25)';ctx.fillRect(t.x*T-3-ox,t.y*T+13-oy,22,4);ctx.fillRect(t.x*T-1-ox,t.y*T+17-oy,18,1);ctx.drawImage(TREE[t.v],t.x*T-6-ox,t.y*T+16-37-oy);if(state&&t.chopDay===state.day){px(ctx,t.x*T+6-ox,t.y*T+10-oy,4,3,'#d8b07a');px(ctx,t.x*T+3-ox,t.y*T+15-oy,2,1,'#d8b07a');px(ctx,t.x*T+11-ox,t.y*T+14-oy,2,1,'#d8b07a')}}});
+  for(const t of trees)objs.push({y:t.y*T+15,d:()=>{ctx.fillStyle='rgba(10,30,10,.25)';ctx.fillRect(t.x*T-3-ox,t.y*T+13-oy,22,4);ctx.fillRect(t.x*T-1-ox,t.y*T+17-oy,18,1);ctx.drawImage(treeSprite(t.v),t.x*T-6-ox,t.y*T+16-37-oy);if(state&&t.chopDay===state.day){px(ctx,t.x*T+6-ox,t.y*T+10-oy,4,3,'#d8b07a');px(ctx,t.x*T+3-ox,t.y*T+15-oy,2,1,'#d8b07a');px(ctx,t.x*T+11-ox,t.y*T+14-oy,2,1,'#d8b07a')}}});
   for(const b of buildings)objs.push({y:(b.y+b.h)*T-1,d:()=>drawBuilding(b,ox,oy,dark)});
   for(const f of fence){const x=f%MW,y=Math.floor(f/MW);objs.push({y:y*T+14,d:()=>drawFence(x,y,x*T-ox,y*T-oy)})}
   for(const p of props)objs.push({y:p.y*T+15,d:()=>drawProp(p,p.x*T-ox,p.y*T-oy,dark)});
@@ -1183,6 +1607,7 @@ function render(){
   }
   objs.sort((a,b)=>a.y-b.y);for(const o of objs)o.d();
   drawBugs(ox,oy,dark);
+  if(state)seasonTint();
   // night
   if(dark>0){
     lg.globalCompositeOperation='source-over';lg.clearRect(0,0,VW,VH);lg.fillStyle=`rgba(12,16,48,${dark})`;lg.fillRect(0,0,VW,VH);
@@ -1215,8 +1640,9 @@ function hud(){
   <div class="row"><span>Energy</span><span>${e}/${state.maxE}</span></div><div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>
   <div class="row" style="font-size:.85em;opacity:.9"><span>Job: ${state.held.length?state.held.map(j=>JOBS[j].titles[tier(j)]).join(', '):'none yet'}</span><span>Rep ${state.rep}</span></div>`;
   if(h!==hudCache){$('hud').innerHTML=h;hudCache=h}
-  $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day} · ${WEATHER[state.weather].n}${state.room>0?` · Room ${state.room}n`:''}${scene?`<br>${scene.name}${scene.home?` · Comfort ${comfort(scene.home)}`:''}`:''}`;
-  let g=state.rank>=1?`<h3>Freeman reached</h3><div>Next rank, Guildsman, comes in a later build.</div>`:`<h3>Goal: become a Freeman</h3>`+(state.held.length?'':`<div class="no" style="color:#ffd45c">Find work: talk to Bram, Mae, Odo, Hew or Greta</div>`)+checks().map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then visit the Reeve's Hall (8 am to 6 pm)</div>`;
+  $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day} · ${SEASONS[season()]} · ${WEATHER[state.weather].n}${state.event?`<br><span style="color:#ffd45c">${EVENTS[state.event].n}</span>`:''}${state.room>0?` · Room ${state.room}n`:''}${scene?`<br>${scene.name}${scene.home?` · Comfort ${comfort(scene.home)}`:''}`:''}`;
+  const rq=rankReq();
+  let g=!rq?`<h3>You are a Noble!</h3><div>From straw bed to castle. Generation ${state.generation||1}.</div>`:`<h3>Goal: become a ${rq.to}</h3>`+(state.held.length||state.rank>0?'':`<div class="no" style="color:#ffd45c">Find work: talk to Bram, Mae, Odo, Hew or Greta</div>`)+rq.c.map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then go to ${rq.where}</div>`;
   const ro=(state.requests||[]).filter(r=>!r.done).length;if(ro)g+=`<div style="color:#9fe0ff;margin-top:.2em">Notice board: ${ro} request${ro>1?'s':''} today</div>`;
   if($('goal').dataset.h!==g){$('goal').innerHTML=g;$('goal').dataset.h=g}
   const pr=$('prompt');
@@ -1236,10 +1662,13 @@ $('bStart').onclick=()=>begin(pendingLife,null);
 $('bCont').onclick=()=>begin(existing.state,existing);
 function begin(s,saved){
   if(!s.homes)s.homes=defaultHomes();if(!s.store)s.store={};
+  for(const k of Object.keys(SKILLS))s.xp[k]=s.xp[k]||0;const dh=defaultHomes();for(const k in dh)if(!s.homes[k])s.homes[k]=dh[k];
+  if(!s.owned)s.owned=[];if(s.guild===undefined)s.guild=null;if(!s.goods)s.goods={};if(!s.paid)s.paid={};if(!s.plots)s.plots=Array.from({length:24},()=>({c:null,g:0,w:0}));
+  if(!s.rivals)s.rivals=[{n:'Edric Vane',p:0,rank:0},{n:'Maude Thorne',p:0,rank:0}];if(!s.age)s.age=18;if(!s.generation)s.generation=1;
   s.xp.wood=s.xp.wood||0;s.xp.cook=s.xp.cook||0;if(!s.held)s.held=[];if(!s.jobs)s.jobs=defaultJobs();if(!s.rel)s.rel={};if(!s.inv)s.inv={};if(player.carry===true)player.carry=null;
   state=s;scene=s.scene&&SCENES[s.scene]?SCENES[s.scene]:null;if(!scene)s.scene=null;player.x=s.x;player.y=s.y;player.dir=s.dir||0;
   if(saved&&saved.horses)saved.horses.forEach((g,i)=>{if(horses[i])horses[i].groomed=g});
-  if(!state.weather)state.weather='clear';if(state.reqDay!==state.day)rollRequests();
+  if(!state.weather)state.weather='clear';if(!state.prices)rollPrices();if(state.reqDay!==state.day)rollRequests();
   prevHour=Math.floor(hour());lastMuck=state.time;muck=[];for(let i=0;i<4;i++)spawnMuck();
   $('title').hidden=true;for(const id of ['hud','clock','goal'])$(id).hidden=false;
   started=true;paused=false;sfx.lvl();save();
@@ -1255,7 +1684,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
+window.__game={get slimes(){return slimes},get mini(){return mini},miniAct,miniArrow,talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
 }
 </script>
 </body>
