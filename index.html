@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nobody to Noble</title>
+<meta name="claude:search" content="Nobody to Noble is a playable top-down pixel-art life sim prototype. You start as a penniless villager, work odd jobs like hauling crates, fishing and mucking stables to earn coins and skills, rent a room at the inn and climb from Peasant to Freeman. It looks like a cozy retro farming and village game with a day and night cycle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f6ecd2;--panel:#2a1d14ee;--edge:#e0b25a;--gold:#ffd45c;--red:#e5604d;--green:#8fd16a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body.touch #goal{left:auto;right:.6em;top:5.8em;bottom:auto;font-size:.75em}
+html,body{margin:0;height:100%;background:#120c08;color:var(--ink);font-family:"Pixelify Sans",ui-monospace,monospace;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{position:absolute;inset:0;margin:auto;width:min(100vw,calc(100vh*16/9));height:min(100vh,calc(100vw*9/16));container-type:inline-size;font-size:clamp(11px,1.75cqw,20px)}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.box{background:var(--panel);border:.18em solid var(--edge);border-radius:.3em;box-shadow:0 .25em 0 #0008;padding:.45em .7em}
+#hud{position:absolute;left:.6em;top:.6em;display:flex;flex-direction:column;gap:.25em;min-width:13em;pointer-events:none}
+#hud .nm{font-weight:700;font-size:1.05em}#hud .rk{color:var(--gold)}
+.bar{height:.6em;background:#0007;border:.1em solid #0009;border-radius:.2em;overflow:hidden}.bar i{display:block;height:100%;background:var(--green);transition:width .2s}
+#hud .row{display:flex;justify-content:space-between;gap:.6em}
+#clock{position:absolute;right:.6em;top:.6em;text-align:right;pointer-events:none}
+#clock b{font-size:1.4em;display:block}
+#goal{position:absolute;left:.6em;bottom:.6em;max-width:17em;pointer-events:none;font-size:.85em}
+#goal h3{margin:0 0 .2em;font-size:1.05em;color:var(--gold)}#goal div.ok{color:var(--green)}#goal div.ok::before{content:"✔ "}#goal div.no::before{content:"○ "}
+#prompt{position:absolute;left:50%;bottom:.8em;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+#prompt kbd{background:var(--edge);color:#2a1d14;border-radius:.2em;padding:0 .3em;font-family:inherit;font-weight:700}
+#toasts{position:absolute;left:50%;top:.6em;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.3em;pointer-events:none}
+#toasts div{animation:tin 3.2s forwards}
+@keyframes tin{0%{opacity:0;transform:translateY(-.5em)}8%,80%{opacity:1;transform:none}100%{opacity:0}}
+#dlg{position:absolute;inset:0;display:grid;place-items:center;background:#0006}
+#dlg[hidden],#title[hidden],#touch[hidden]{display:none}
+#dlg .box{width:min(34em,92%);max-height:90%;overflow:auto}
+#dlg h2{margin:0 0 .3em;color:var(--gold);font-size:1.3em}
+#dlg p{margin:.3em 0 .6em;line-height:1.35;white-space:pre-line}
+#dlg .opts{display:flex;flex-direction:column;gap:.3em}
+button{font:inherit;color:var(--ink);background:#4a3322;border:.14em solid #7a5634;border-radius:.25em;padding:.35em .6em;text-align:left;cursor:pointer;min-height:2.2em}
+button.sel{border-color:var(--gold);background:#5e4029}button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:.15em solid var(--gold)}
+.sk{display:grid;grid-template-columns:7em 3em 1fr;gap:.4em;align-items:center;margin:.25em 0}
+#title{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#0000,#000a)}
+#title .card{width:min(30em,90%);text-align:center}
+#title h1{margin:0;font-size:3em;line-height:1;color:var(--gold);text-shadow:0 .08em 0 #7a3b12,0 .16em 0 #0008}
+#title .sub{margin:.2em 0 .8em;opacity:.85}
+#title .who{text-align:left;background:#0004;border-radius:.3em;padding:.5em .7em;margin-bottom:.7em}
+#title .who b{color:var(--gold)}#title .btns{display:flex;gap:.4em;justify-content:center;flex-wrap:wrap}
+#title button{text-align:center}
+#touch{position:absolute;inset:auto 0 0 0;height:0}
+#touch .pad{position:absolute;right:auto;left:1em;bottom:1em;width:9em;height:9em}
+#touch .pad button,#touch .act button{position:absolute;width:3em;height:3em;min-height:0;padding:0;text-align:center;opacity:.75;font-size:1.1em}
+#touch .act{position:absolute;right:1em;bottom:1em;width:7em;height:7em}
+#banner{position:absolute;left:50%;top:35%;transform:translate(-50%,-50%);font-size:2.4em;color:var(--gold);text-shadow:0 .1em 0 #000;pointer-events:none;opacity:0;transition:opacity .6s;text-align:center;white-space:nowrap}
+#banner small{display:block;font-size:.4em;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#toasts div{animation-duration:4s}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="384" height="216"></canvas>
+  <div id="hud" class="box" hidden></div>
+  <div id="clock" class="box" hidden></div>
+  <div id="goal" class="box" hidden></div>
+  <div id="prompt" class="box" hidden></div>
+  <div id="toasts"></div>
+  <div id="banner"></div>
+  <div id="touch" hidden>
+    <div class="pad">
+      <button data-k="up" style="left:3em;top:0">▲</button>
+      <button data-k="left" style="left:0;top:3em">◀</button>
+      <button data-k="right" style="left:6em;top:3em">▶</button>
+      <button data-k="down" style="left:3em;top:6em">▼</button>
+    </div>
+    <div class="act">
+      <button data-k="act" style="right:0;top:1em;width:3.6em;height:3.6em">Use</button>
+      <button data-k="led" style="left:0;bottom:0">Book</button>
+    </div>
+  </div>
+  <div id="dlg" hidden><div class="box"><h2></h2><p></p><div class="opts"></div></div></div>
+  <div id="title">
+    <div class="card box">
+      <h1>Nobody to Noble</h1>
+      <div class="sub">From a straw bed to a castle. Today: the straw bed.</div>
+      <div class="who" id="who"></div>
+      <div class="btns">
+        <button id="bStart">Begin this life</button>
+        <button id="bRoll">Roll a new life</button>
+        <button id="bCont" hidden>Continue saved life</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+{
+// ===================== setup =====================
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const VW = 384, VH = 216, T = 16, MW = 40, MH = 30;
+const $ = id => document.getElementById(id);
+const SAVE_KEY = 'nobody-to-noble-save-v1';
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R = rng(20261214);
+const rand = (a,b) => a + Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function mk(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');fn(g);return c}
+function px(g,x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+
+// ===================== tiles =====================
+const GR=0, PA=1, WA=2, PL=3, SA=4, FLW=5;
+const ground = new Uint8Array(MW*MH), solid = new Uint8Array(MW*MH), variant = new Uint8Array(MW*MH);
+const gi = (x,y) => y*MW + x;
+const inMap = (x,y) => x>=0 && y>=0 && x<MW && y<MH;
+function fill(x,y,w,h,v){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(inMap(i,j))ground[gi(i,j)]=v}
+function setSolid(x,y,w=1,h=1){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(inMap(i,j))solid[gi(i,j)]=1}
+
+const TILE = {};
+function speckle(g,base,cols,n,seed){const r=rng(seed);px(g,0,0,16,16,base);for(let i=0;i<n;i++)px(g,Math.floor(r()*16),Math.floor(r()*16),1,1,cols[Math.floor(r()*cols.length)])}
+TILE.grass = [0,1,2].map(v=>mk(16,16,g=>{speckle(g,'#5b9b3d',['#6db24b','#4c8833','#67a845'],22,v+3);const r=rng(v+90);for(let i=0;i<3;i++){const x=Math.floor(r()*13),y=Math.floor(r()*13)+2;px(g,x,y,1,2,'#78bf55');px(g,x+2,y,1,2,'#78bf55');px(g,x+1,y+1,1,1,'#4c8833')}}));
+TILE.flower = [0,1].map(v=>mk(16,16,g=>{g.drawImage(TILE.grass[v],0,0);const r=rng(v+40);const cs=['#f4e04d','#ef7d8f','#ffffff','#b99cf2'];for(let i=0;i<3;i++){const x=1+Math.floor(r()*13),y=1+Math.floor(r()*13),c=cs[Math.floor(r()*4)];px(g,x,y,2,2,c);px(g,x,y+2,1,1,'#3d7a2a')}}));
+TILE.path = [0,1].map(v=>mk(16,16,g=>{speckle(g,'#c9a56b',['#b48e56','#d9bb84','#a98451'],26,v+11);const r=rng(v+77);for(let i=0;i<2;i++){const x=Math.floor(r()*13),y=Math.floor(r()*13);px(g,x,y,3,2,'#9c8467');px(g,x,y,3,1,'#b9a184')}}));
+TILE.sand = mk(16,16,g=>speckle(g,'#e2cc92',['#cfb57a','#efdcab'],20,5));
+TILE.plank = mk(16,16,g=>{px(g,0,0,16,16,'#9a6a3c');for(let y=0;y<16;y+=4){px(g,0,y+3,16,1,'#6e4626');px(g,0,y,16,1,'#ad7c4a')}px(g,5,0,1,4,'#6e4626');px(g,11,4,1,4,'#6e4626');px(g,3,8,1,4,'#6e4626');px(g,13,12,1,4,'#6e4626');px(g,2,1,1,1,'#3e2814');px(g,9,9,1,1,'#3e2814')});
+TILE.water = mk(16,16,g=>speckle(g,'#2f6ba6',['#2a5f96','#3576b3'],18,9));
+const TREE = [0,1].map(v=>mk(24,32,g=>{
+  px(g,10,21,4,10,'#6b4426');px(g,10,21,1,10,'#7f5532');px(g,9,30,6,1,'#4f311a');
+  const r=rng(v*7+1), cols=['#24582a','#2f6e2f','#3f8a3a','#57a54a','#79c25e'];
+  for(let y=0;y<24;y++)for(let x=0;x<24;x++){const dx=(x-12)/11.5,dy=(y-11.5)/(v?10.5:11),d=dx*dx+dy*dy;if(d<1){let l=2-(dx+dy)*1.6+(r()-.5)*.9;if(d>.8)l-=1;px(g,x,y,1,1,cols[clamp(Math.round(l),0,4)])}}
+}));
+
+// ===================== world layout =====================
+fill(0,0,MW,MH,GR);
+fill(0,24,MW,1,SA); fill(0,25,MW,5,WA);
+fill(13,10,27,2,PA);  // main road
+fill(12,10,1,2,PA);   // paddock gate
+fill(19,9,2,13,PA);   // north-south road
+fill(5,21,18,2,PA);   // warehouse road
+fill(31,9,1,1,PA); fill(15,16,4,1,PA);
+fill(23,21,12,4,PL); fill(30,25,2,4,PL); // dock + pier
+
+const buildings = [
+  {id:'inn', name:'The Tipsy Heron (inn)', x:15,y:3,w:9,h:6, door:[19,8], roof:'#a8432f', wall:'#e7d3ad', icon:'mug'},
+  {id:'hall', name:"Reeve's Hall", x:28,y:3,w:7,h:6, door:[31,8], roof:'#3f5f9a', wall:'#d9d2c2', icon:'seal'},
+  {id:'ware', name:'Warehouse', x:4,y:16,w:7,h:5, door:[7,20], roof:'#6b5a4a', wall:'#b99a73', icon:'crate'},
+  {id:'shack', name:'Your lean-to', x:14,y:13,w:4,h:3, door:[15,15], roof:'#c7a24f', wall:'#a98a62', thatch:true},
+  {id:'stable', name:'Stable', x:3,y:4,w:5,h:3, roof:'#8a4a2a', wall:'#b98c5c', open:true},
+];
+for(const b of buildings) setSolid(b.x,b.y,b.w,b.h);
+// paddock fence
+const fence = new Set();
+for(let x=2;x<=12;x++){fence.add(gi(x,3));fence.add(gi(x,13))}
+for(let y=3;y<=13;y++){fence.add(gi(2,y)); if(y!==10&&y!==11) fence.add(gi(12,y))}
+for(const f of fence){solid[f]=1}
+for(const b of buildings) if(b.id==='stable') for(let x=b.x;x<b.x+b.w;x++) fence.delete(gi(x,3));
+// props
+const props = [
+  {k:'crates', x:24,y:22}, {k:'crates', x:25,y:22}, {k:'crates', x:24,y:21},
+  {k:'well', x:22,y:13},
+  {k:'lamp',x:18,y:9},{k:'lamp',x:21,y:13},{k:'lamp',x:22,y:20},{k:'lamp',x:13,y:12},{k:'lamp',x:30,y:9},{k:'lamp',x:34,y:21},{k:'lamp',x:11,y:21},
+  {k:'barrel',x:33,y:21},{k:'barrel',x:11,y:19},{k:'board',x:23,y:9},
+];
+for(const p of props) setSolid(p.x,p.y);
+// water is solid
+for(let i=0;i<MW*MH;i++) if(ground[i]===WA) solid[i]=1;
+// trees + flowers
+const trees = [];
+const reserved = new Uint8Array(MW*MH);
+for(const b of buildings) for(let j=b.y-1;j<=b.y+b.h+1;j++) for(let i=b.x-1;i<=b.x+b.w;i++) if(inMap(i,j)) reserved[gi(i,j)]=1;
+for(let y=2;y<=14;y++) for(let x=1;x<=13;x++) reserved[gi(x,y)]=1;
+for(const p of props) for(let j=p.y-1;j<=p.y+1;j++) for(let i=p.x-1;i<=p.x+1;i++) if(inMap(i,j)) reserved[gi(i,j)]=1;
+function canTree(x,y){const i=gi(x,y);if(ground[i]!==GR||solid[i]||reserved[i])return false;for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){if(!inMap(x+k,y+j))continue;const n=ground[gi(x+k,y+j)];if(n===PA||n===PL)return false}return true}
+function addTree(x,y){trees.push({x,y,v:(x*7+y*3)%2});solid[gi(x,y)]=1}
+for(let x=0;x<MW;x++){if(canTree(x,0))addTree(x,0);if(x%2===0&&canTree(x,1))addTree(x,1)}
+for(let y=2;y<23;y++){if(canTree(0,y))addTree(0,y);if(canTree(MW-1,y))addTree(MW-1,y);if(y%3===0&&canTree(MW-2,y))addTree(MW-2,y)}
+for(let n=0;n<60;n++){const x=1+Math.floor(R()*(MW-2)),y=1+Math.floor(R()*22);if(canTree(x,y)&&R()<.55)addTree(x,y)}
+for(let i=0;i<MW*MH;i++){variant[i]=Math.floor(R()*3);if(ground[i]===GR&&!solid[i]&&R()<.08)ground[i]=FLW}
+
+// ===================== people =====================
+const SKIN=['#f1c9a0','#d9a77c','#a8714a','#7a4e2e'], HAIR=['#2b1c12','#6b3d1f','#c58b3c','#e2c26f','#8a2f1c','#3a3a3a'];
+const npcs = [
+  {id:'bram', name:'Bram the Dockmaster', x:26,y:21, dir:0, c:{skin:'#d9a77c',hair:'#6b3d1f',shirt:'#5b6f8a',pants:'#3c3226',hat:'#3c4a5a',beard:1}},
+  {id:'mae', name:'Old Mae, fishwife', x:33,y:23, dir:2, c:{skin:'#f1c9a0',hair:'#cfcfcf',shirt:'#3f7a6a',pants:'#4a3a2a',hat:'#b8453a'}},
+  {id:'odo', name:'Odo the Stablemaster', x:14,y:9, dir:0, c:{skin:'#a8714a',hair:'#2b1c12',shirt:'#8a5a2a',pants:'#3c3226',hat:'#d8b65a'}},
+];
+for(const n of npcs) setSolid(n.x,n.y);
+const walkers = [
+  {name:'Tilda',c:{skin:'#f1c9a0',hair:'#c58b3c',shirt:'#b0567a',pants:'#5a3a4a'},path:[[20,12],[20,20],[14,22],[20,21],[20,12],[30,10],[36,11]],i:0,x:20*16+8,y:12*16+12,dir:0,t:0,wait:0,
+    lines:['Mind the Reeve. He counts every coin twice.','They say the old castle up north has stood empty for a generation.','Bread at the Heron is fresh before noon.']},
+  {name:'Pell',c:{skin:'#7a4e2e',hair:'#2b1c12',shirt:'#6a8a3a',pants:'#3c3226'},path:[[36,10],[25,11],[19,10],[19,18],[19,10],[28,11]],i:0,x:36*16+8,y:10*16+12,dir:0,t:0,wait:0,
+    lines:['A Freeman can join a guild. A peasant can only watch.','Bram pays fair. His back pays the rest.','Mae once caught a golden carp. Or so she says.']},
+];
+
+function drawPerson(g,x,y,dir,step,c,carry){
+  const X=Math.round(x)-6, Y=Math.round(y)-17;
+  px(g,X+2,Y+15,8,2,'rgba(0,0,0,.28)');
+  const shoe='#2a1d14';
+  const l1=step===1?1:0, l2=step===2?1:0;
+  if(dir<2){px(g,X+3,Y+12,2,4-l1,c.pants);px(g,X+3,Y+15-l1,2,1,shoe);px(g,X+7,Y+12,2,4-l2,c.pants);px(g,X+7,Y+15-l2,2,1,shoe)}
+  else{px(g,X+4,Y+12,2,4-l1,c.pants);px(g,X+4,Y+15-l1,2,1,shoe);px(g,X+6,Y+12,2,4-l2,c.pants);px(g,X+6,Y+15-l2,2,1,shoe)}
+  const bw=dir<2?8:6, bx=dir<2?X+2:X+3;
+  px(g,bx,Y+7,bw,5,c.shirt);px(g,bx,Y+11,bw,1,'#00000055');px(g,bx,Y+7,bw,1,'#ffffff22');
+  if(carry){px(g,X+1,Y+4,1,5,c.shirt);px(g,X+10,Y+4,1,5,c.shirt);px(g,X+1,Y+3,1,1,c.skin);px(g,X+10,Y+3,1,1,c.skin)}
+  else if(dir<2){px(g,X+1,Y+8,1,3,c.shirt);px(g,X+10,Y+8,1,3,c.shirt);px(g,X+1,Y+11,1,1,c.skin);px(g,X+10,Y+11,1,1,c.skin)}
+  else{const ax=dir===2?X+5:X+6,sw=step?(step===1?-1:1):0;px(g,ax+sw,Y+8,1,3,c.shirt);px(g,ax+sw,Y+11,1,1,c.skin)}
+  px(g,X+3,Y+1,6,6,c.skin);
+  if(dir===0){px(g,X+3,Y,6,2,c.hair);px(g,X+2,Y+1,1,3,c.hair);px(g,X+9,Y+1,1,3,c.hair);px(g,X+4,Y+4,1,1,'#1a1410');px(g,X+7,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+3,Y+5,6,2,c.hair)}
+  else if(dir===1){px(g,X+2,Y,8,6,c.hair)}
+  else if(dir===2){px(g,X+3,Y,6,2,c.hair);px(g,X+6,Y+1,4,4,c.hair);px(g,X+4,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+3,Y+5,4,2,c.hair)}
+  else{px(g,X+3,Y,6,2,c.hair);px(g,X+2,Y+1,4,4,c.hair);px(g,X+7,Y+4,1,1,'#1a1410');if(c.beard)px(g,X+5,Y+5,4,2,c.hair)}
+  if(c.hat){px(g,X+2,Y-1,8,2,c.hat);px(g,X+1,Y+1,10,1,c.hat)}
+  if(carry) drawCrate(g,X-1,Y-11,14);
+}
+function drawCrate(g,x,y,s=16){px(g,x,y,s,s,'#a4723f');px(g,x,y,s,1,'#c08a52');px(g,x,y+s-1,s,1,'#5e3c1e');px(g,x,y,1,s,'#5e3c1e');px(g,x+s-1,y,1,s,'#5e3c1e');px(g,x+1,y+Math.floor(s/2),s-2,1,'#6e4626');for(let i=2;i<s-2;i++)px(g,x+i,y+i,1,1,'#7a4f28')}
+function drawHorse(g,h){
+  const X=Math.round(h.x)-8,Y=Math.round(h.y)-12, f=h.dir, b=h.col, d='#00000040', m=h.mane;
+  const st=h.moving?Math.floor(h.anim*6)%2:0;
+  px(g,X+2,Y+11,13,2,'rgba(0,0,0,.25)');
+  px(g,X+3,Y+7,1,5-st,b);px(g,X+5,Y+7,1,5,b);px(g,X+11,Y+7,1,5,b);px(g,X+13,Y+7,1,5-st,b);
+  px(g,X+3,Y+11-st,1,1,'#2a1d14');px(g,X+13,Y+11-st,1,1,'#2a1d14');
+  px(g,X+2,Y+3,13,5,b);px(g,X+2,Y+6,13,2,d);
+  if(f>0){px(g,X+13,Y,3,5,b);px(g,X+15,Y+2,2,3,b);px(g,X+12,Y-1,2,5,m);px(g,X+15,Y+1,1,1,'#1a1410');px(g,X+1,Y+3,1,5,m)}
+  else{px(g,X,Y,3,5,b);px(g,X-1,Y+2,2,3,b);px(g,X+2,Y-1,2,5,m);px(g,X,Y+1,1,1,'#1a1410');px(g,X+15,Y+3,1,5,m)}
+  if(h.groomed===state?.day){px(g,X+5,Y+3,3,1,'#ffffff55')}
+}
+
+// ===================== game state =====================
+const BACKGROUNDS = [
+  {id:'orphan', name:'Orphan of the docks', story:"Nobody claimed you. You learned to move fast and keep your head down.", perk:'Quick feet: you walk 15% faster.', shirt:'#7d6f5c', pants:'#4a3f33'},
+  {id:'farm', name:"Farmhand's kid", story:'You grew up mucking out barns before you could read.', perk:'Starts with Husbandry Lv 2 (you can groom horses from day one).', shirt:'#5f7f3a', pants:'#4a3a2a'},
+  {id:'squire', name:'Disgraced squire', story:'You were a knight\'s squire until a scandal that was not entirely your fault.', perk:'Strength Lv 2 and +10 max energy, but your name is mud: reputation starts at -5.', shirt:'#4d6488', pants:'#3a3340'},
+];
+const FIRST=['Wil','Ada','Rook','Bess','Tam','Hugh','Nell','Osric','Maud','Jory','Edda','Cob','Wren','Alys','Dunn','Piers'];
+const LAST=['of Nowhere','Mudfoot','the Younger','Ashby','Penny','Strawick','Lowe','Fenn','Rushlight','Crumb'];
+const SKILLS = {str:'Strength', fish:'Fishing', husb:'Husbandry'};
+const XP = [0,10,25,45,70,100,140,190,250,320];
+const lvl = xp => {let l=0;for(const t of XP)if(xp>=t)l++;return l};
+const RANKS = ['Peasant','Freeman','Guildsman','Burgher','Knight','Lord','Noble'];
+const FREEMAN = {fee:40, rep:25, skill:3};
+const ROOM = {cost:8, nights:7};
+
+let state = null;
+function rollLife(){
+  const bg = pick(BACKGROUNDS);
+  return {
+    name: pick(FIRST)+' '+pick(LAST), bg: bg.id,
+    look:{skin:pick(SKIN),hair:pick(HAIR),shirt:bg.shirt,pants:bg.pants},
+    coins:3, energy: bg.id==='squire'?110:100, maxE: bg.id==='squire'?110:100, rep: bg.id==='squire'?-5:0, rank:0,
+    xp:{str:bg.id==='squire'?10:0, fish:0, husb:bg.id==='farm'?10:0},
+    day:1, time:6*60, room:0, x:15*16+8, y:16*16+12, dir:0,
+    stats:{crates:0,fish:0,muck:0,groom:0}, wellDay:0, seenHelp:false,
+  };
+}
+let pendingLife = rollLife();
+const player = {x:0,y:0,dir:0,step:0,anim:0,moving:false,carry:false,busy:null};
+const horses = [
+  {x:6*16,y:10*16,col:'#7a4a28',mane:'#2b1c12',dir:1},
+  {x:9*16,y:9*16,col:'#d8cfc0',mane:'#8a7a6a',dir:0},
+  {x:8*16,y:12*16,col:'#3a2a20',mane:'#111',dir:1},
+].map(h=>({...h,tx:h.x,ty:h.y,wait:rand(1,4),moving:false,anim:0,groomed:0}));
+let muck = [];
+let floaters = [];
+let fishing = null;
+let paused = true, started = false;
+let lastMuck = 0;
+
+// ===================== audio =====================
+let actx=null;
+function beep(freqs,dur=.08,type='square',vol=.05){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();let t=actx.currentTime;for(const f of freqs){const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+dur);t+=dur*.8}}catch(e){}}
+const sfx={coin:()=>beep([988,1319],.07),lvl:()=>beep([523,659,784,1047],.1),ui:()=>beep([440],.04),bad:()=>beep([220,165],.1,'sawtooth',.04),splash:()=>beep([300,200],.06,'triangle',.06),bite:()=>beep([880,880],.05)};
+
+// ===================== helpers =====================
+const L = k => lvl(state.xp[k]);
+function toast(msg,col){const d=document.createElement('div');d.className='box';d.textContent=msg;if(col)d.style.color=col;$('toasts').appendChild(d);setTimeout(()=>d.remove(),3300);while($('toasts').children.length>4)$('toasts').firstChild.remove()}
+function float(text,col='#ffd45c',x=player.x,y=player.y-22){floaters.push({text,col,x,y,t:0})}
+function addCoins(n){state.coins+=n;float('+'+n+'c');sfx.coin()}
+function addRep(n){state.rep+=n;if(n>0)float('+'+n+' rep','#9fe0ff',player.x,player.y-30)}
+function addXp(k,n){const before=L(k);state.xp[k]+=n;const after=L(k);if(after>before){toast(`${SKILLS[k]} rose to level ${after}!`,'#8fd16a');sfx.lvl();float('LEVEL UP','#8fd16a',player.x,player.y-38)}}
+function useEnergy(n){if(state.energy<n){toast("You're too tired. Eat at the inn or go to bed.",'#e5604d');sfx.bad();return false}state.energy-=n;return true}
+function clockStr(t){t=Math.floor(t)%1440;let h=Math.floor(t/60),m=t%60;const ap=h<12?'am':'pm';h=h%12||12;return `${h}:${String(m-m%10).padStart(2,'0')} ${ap}`}
+const hour = () => (state.time/60);
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,state,horses:horses.map(h=>h.groomed)}))}catch(e){}}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s&&s.v===1&&s.state)return s}catch(e){}return null}
+
+// ===================== dialog =====================
+let dlg=null;
+function dialog(title,text,opts=[{label:'Okay'}]){
+  dlg={opts,sel:0};paused=true;
+  const box=$('dlg');box.hidden=false;box.querySelector('h2').textContent=title;
+  const p=box.querySelector('p');if(typeof text==='string'){p.textContent=text}else{p.textContent='';p.appendChild(text)}
+  const o=box.querySelector('.opts');o.innerHTML='';
+  opts.forEach((op,i)=>{const b=document.createElement('button');b.textContent=(opts.length>1?(i+1)+'. ':'')+op.label;b.disabled=!!op.disabled;b.onclick=()=>choose(i);b.onmouseenter=()=>{dlg.sel=i;hl()};o.appendChild(b)});
+  dlg.sel=Math.max(0,opts.findIndex(o=>!o.disabled));hl();
+}
+function hl(){[...$('dlg').querySelectorAll('.opts button')].forEach((b,i)=>b.classList.toggle('sel',i===dlg.sel))}
+function closeDlg(){$('dlg').hidden=true;dlg=null;paused=false;keys.act=false}
+function choose(i){const op=dlg.opts[i];if(!op||op.disabled)return;sfx.ui();closeDlg();if(op.fn)op.fn()}
+
+// ===================== interactions =====================
+const tileRect=(x,y,w=1,h=1)=>({x:x*T,y:y*T,w:w*T,h:h*T});
+const isDay=()=>hour()>=6&&hour()<18;
+function inter(){
+  const list=[];
+  for(const m of muck) list.push({r:{x:m.x-8,y:m.y-8,w:16,h:16},label:'Shovel muck',act:()=>doMuck(m)});
+  for(const h of horses) list.push({r:{x:h.x-9,y:h.y-12,w:18,h:14},label:'Groom horse',act:()=>doGroom(h)});
+  list.push({r:tileRect(24,21,2,2),label:player.carry?'You already have a crate':'Lift a crate',act:pickCrate});
+  list.push({r:tileRect(7,20),label:player.carry?'Deliver crate':'Warehouse',act:deliverCrate});
+  list.push({r:tileRect(19,8),label:'Enter the Tipsy Heron',act:innMenu});
+  list.push({r:tileRect(31,8),label:"Enter the Reeve's Hall",act:hallMenu});
+  list.push({r:tileRect(15,15),label:'Your straw bed',act:shackMenu});
+  list.push({r:tileRect(22,13),label:'Drink from the well',act:well});
+  list.push({r:tileRect(23,9),label:'Read the notice board',act:board});
+  for(const n of npcs) list.push({r:tileRect(n.x,n.y),label:'Talk to '+n.name,act:()=>talk(n)});
+  for(const w of walkers) list.push({r:{x:w.x-6,y:w.y-14,w:12,h:14},label:'Talk to '+w.name,act:()=>dialog(w.name,pick(w.lines))});
+  return list;
+}
+const DV=[[0,1],[0,-1],[-1,0],[1,0]];
+function findTarget(){
+  const [dx,dy]=DV[player.dir];
+  const qx=player.x+dx*11, qy=player.y-4+dy*11;
+  let best=null,bd=1e9;
+  for(const it of inter()){const r=it.r;const cx=clamp(qx,r.x,r.x+r.w),cy=clamp(qy,r.y,r.y+r.h);const d=Math.hypot(cx-qx,cy-qy);if(d<7&&d<bd){bd=d;best=it}}
+  if(best)return best;
+  const tx=Math.floor(qx/T),ty=Math.floor((player.y-2+dy*12)/T),ptx=Math.floor(player.x/T),pty=Math.floor((player.y-2)/T);
+  if(inMap(tx,ty)&&ground[gi(ptx,pty)]===PL&&ground[gi(tx,ty)]===WA&&!player.carry) return {label:'Cast your line',act:castLine,fish:[tx,ty]};
+  return null;
+}
+
+function pickCrate(){
+  if(player.carry){toast('Your arms are full. Take it to the warehouse west of here.');return}
+  if(!isDay()){dialog('Crates','Bram has gone home. The dock opens again at 6 am.');return}
+  if(!useEnergy(8))return;
+  player.carry=true;sfx.ui();
+  if(!state.stats.crates) toast('Carry it to the warehouse door, west along the road.');
+}
+function deliverCrate(){
+  if(!player.carry){dialog('Warehouse',"Bram's crates come here. Lift one at the docks (southeast) and carry it to this door.");return}
+  player.carry=false;state.stats.crates++;
+  const pay=2+Math.floor((L('str')-1)/2);addCoins(pay);addRep(1);addXp('str',4);
+}
+function doMuck(m){
+  if(hour()>=20){dialog('Stable','Odo has locked up for the night. Come back at dawn.');return}
+  if(!useEnergy(4))return;
+  player.busy={t:0,dur:Math.max(.35,1-.08*(L('husb')-1)),done:()=>{muck=muck.filter(x=>x!==m);state.stats.muck++;addCoins(1+Math.floor((L('husb')-1)/2));addRep(1);addXp('husb',3)}};
+}
+function doGroom(h){
+  if(L('husb')<2){dialog('Groom horse','The horse snorts and sidesteps. Odo says you need Husbandry level 2 before you groom his horses. Shovel muck to learn.');return}
+  if(h.groomed===state.day){toast('This horse is already gleaming today.');return}
+  if(hour()>=20){dialog('Stable','The horses are settling for the night.');return}
+  if(!useEnergy(5))return;
+  player.busy={t:0,dur:1.2,done:()=>{h.groomed=state.day;state.stats.groom++;addCoins(3);addRep(2);addXp('husb',5)}};
+}
+const FISH=[{n:'Minnow',c:1,w:L=>50},{n:'Perch',c:3,w:L=>28+3*L},{n:'Silver trout',c:6,w:L=>8+5*L},{n:'Golden carp',c:15,w:L=>1+1.5*L}];
+function castLine(){
+  if(!useEnergy(5))return;
+  const t=findTarget();
+  fishing={state:'wait',t:0,wait:rand(1.5,5),bx:player.x+DV[player.dir][0]*22,by:player.y-2+DV[player.dir][1]*22};
+  sfx.splash();
+}
+function fishAct(){
+  if(fishing.state==='wait'){toast('Too early! The line comes up empty.');fishing=null;addXp('fish',1);return}
+  if(fishing.state==='bite'){
+    const Lv=L('fish');let tot=0;for(const f of FISH)tot+=f.w(Lv);let r=Math.random()*tot,got=FISH[0];for(const f of FISH){r-=f.w(Lv);if(r<0){got=f;break}}
+    fishing=null;state.stats.fish++;
+    toast(`Caught a ${got.n}! Mae buys it for ${got.c}c.`,got.c>=15?'#ffd45c':null);
+    addCoins(got.c);addXp('fish',4);if(got.c>=3)addRep(1);
+  }
+}
+function talk(n){
+  if(n.id==='bram'){dialog(n.name,`"Need work? Lift a crate from my pile and carry it to the warehouse door, west along the road. ${2+Math.floor((L('str')-1)/2)} coins a crate, paid at the door."\n\nCosts 8 energy per crate. Raises Strength. Open 6 am to 6 pm.`)}
+  else if(n.id==='mae'){dialog(n.name,`"Stand on the pier and face the water. When the bobber dips and you see the "!", pull quick. I'll buy whatever you land."\n\nMinnow 1c, Perch 3c, Silver trout 6c, Golden carp 15c.\nCosts 5 energy per cast. Raises Fishing. Open day and night.`)}
+  else if(n.id==='odo'){dialog(n.name,`"My horses make more muck than I can shovel. ${1+Math.floor((L('husb')-1)/2)} coin a pile. Show me you know animals (Husbandry 2) and I'll pay 3 coins to groom each horse, once a day."\n\nMuck: 4 energy. Grooming: 5 energy. Raises Husbandry. Open 6 am to 8 pm.`)}
+}
+function well(){if(state.wellDay===state.day){toast('The water is cold and clear, but you are not thirsty.');return}state.wellDay=state.day;state.energy=Math.min(state.maxE,state.energy+10);float('+10 energy','#8fd16a');sfx.ui()}
+function board(){dialog('Notice board','By order of the Reeve:\n\nAny Peasant of this village may swear the Freeman\'s oath and pay the fee, provided they\n• keep a rented room (a fixed address),\n• hold a reputation of 25 or better,\n• have mastered one trade skill to level 3,\n• and pay 40 coins to the Reeve.\n\nFreemen may own property, join guilds and bear witness. Peasants may not.')}
+function innMenu(){
+  const r=state.room;
+  dialog('The Tipsy Heron',`The innkeeper wipes a mug. "${r>0?`Your room's paid for ${r} more night${r>1?'s':''}.`:'Rooms are 8 coins a week. Cleaner than straw, I promise.'}"\n\nYou have ${state.coins}c and ${Math.round(state.energy)}/${state.maxE} energy.`,[
+    {label:`Rent a room for ${ROOM.nights} nights (${ROOM.cost}c)`,disabled:state.coins<ROOM.cost,fn:()=>{state.coins-=ROOM.cost;state.room+=ROOM.nights;toast(`Room rented: ${state.room} nights. Sleep here for full energy.`,'#8fd16a');sfx.coin();save()}},
+    {label:'Buy bread, +25 energy (2c)',disabled:state.coins<2,fn:()=>{state.coins-=2;state.energy=Math.min(state.maxE,state.energy+25);float('+25 energy','#8fd16a')}},
+    {label:'Buy hot stew, +60 energy (5c)',disabled:state.coins<5,fn:()=>{state.coins-=5;state.energy=Math.min(state.maxE,state.energy+60);float('+60 energy','#8fd16a')}},
+    {label:'Sleep in your room (full energy)',disabled:r<=0,fn:()=>sleep('room')},
+    {label:'Leave'}]);
+}
+function shackMenu(){dialog('Your lean-to','A pile of straw under a leaky roof. It is free, and it is yours (sort of).\n\nSleeping here restores you to 60% energy. A rented room at the inn restores 100%.',[{label:'Sleep until morning',fn:()=>sleep('straw')},{label:'Not yet'}])}
+function hallMenu(){
+  if(state.rank>=1){dialog("Reeve's Hall",`Reeve Hollis nods. "Freeman ${state.name.split(' ')[0]}. The guilds will want to meet you soon."\n\nThe next rank, Guildsman, is coming in a future update.`);return}
+  if(hour()<8||hour()>=18){dialog("Reeve's Hall",'The door is barred. Hall hours are 8 am to 6 pm.');return}
+  const c=checks();
+  const lines=c.map(x=>(x.ok?'✔ ':'✘ ')+x.t).join('\n');
+  dialog("Reeve's Hall",`Reeve Hollis peers over a ledger. "You want to be a Freeman? Let's see."\n\n${lines}`,[
+    {label:`Swear the oath and pay ${FREEMAN.fee}c`,disabled:!c.every(x=>x.ok),fn:rankUp},
+    {label:'Leave'}]);
+}
+function checks(){
+  const best=Math.max(L('str'),L('fish'),L('husb'));
+  return [
+    {t:`Rent a room at the inn${state.room>0?'':' (none yet)'}`,ok:state.room>0},
+    {t:`Reputation ${FREEMAN.rep} (now ${state.rep})`,ok:state.rep>=FREEMAN.rep},
+    {t:`Any skill at level ${FREEMAN.skill} (best ${best})`,ok:best>=FREEMAN.skill},
+    {t:`Save ${FREEMAN.fee} coins (now ${state.coins})`,ok:state.coins>=FREEMAN.fee},
+  ];
+}
+function rankUp(){
+  state.coins-=FREEMAN.fee;state.rank=1;state.maxE+=10;state.energy=state.maxE;save();sfx.lvl();setTimeout(sfx.lvl,450);
+  const b=$('banner');b.innerHTML='You are a Freeman<small>Peasant → Freeman</small>';b.style.opacity=1;setTimeout(()=>b.style.opacity=0,3500);
+  setTimeout(()=>dialog('A Freeman of the village',`Reeve Hollis stamps the ledger. You are no longer nobody.\n\nPerk: +10 max energy.\n\nThis is the end of the prototype. Next on the road: guild careers (Merchant, Craftsman, Adventurer, Scholar, Farmer), buying property, and the climb to Guildsman, Burgher, Knight, Lord and Noble.\n\nIt took you ${state.day} day${state.day>1?'s':''}. You can keep playing.`),1200);
+}
+function sleep(where,passedOut){
+  state.day++;state.time=6*60;player.carry=false;fishing=null;player.busy=null;
+  const hadRoom=state.room>0;
+  if(state.room>0)state.room--;
+  if(passedOut){const lost=Math.floor(state.coins*.2);state.coins-=lost;state.rep-=3;state.energy=Math.round(state.maxE*.4);
+    const p=doorSpot(15,15);player.x=p.x;player.y=p.y;player.dir=0;
+    dialog('You passed out',`You collapsed in the street at 2 am. Someone dragged you to your straw bed${lost?`, and someone else lightened your purse by ${lost}c`:''}.\n\nReputation -3. Energy 40%.\n\nDay ${state.day} begins.`);}
+  else{state.energy=where==='room'&&hadRoom?state.maxE:Math.max(state.energy,Math.round(state.maxE*.6));
+    dialog(`Day ${state.day}`,`${where==='room'?'You wake rested in a real bed.':'You wake with straw in your hair.'} Energy ${Math.round(state.energy)}/${state.maxE}.${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out.':''}`);}
+  muck=[];for(let i=0;i<4;i++)spawnMuck();lastMuck=state.time;save();
+}
+function doorSpot(x,y){return{x:x*T+8,y:(y+1)*T+10}}
+function spawnMuck(){if(muck.length>=6)return;for(let k=0;k<20;k++){const x=rand(3*16+4,12*16-6),y=rand(8*16+6,13*16-4);if(Math.hypot(x-player.x,y-player.y)>20&&!muck.some(m=>Math.hypot(m.x-x,m.y-y)<14)){muck.push({x,y,s:Math.random()});return}}}
+
+// ===================== input =====================
+const keys={up:0,down:0,left:0,right:0,act:0};
+const KMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{
+  if(dlg){
+    const n=dlg.opts.length;
+    if(e.code==='ArrowDown'||e.code==='KeyS'){let i=dlg.sel;do{i=(i+1)%n}while(dlg.opts[i].disabled&&i!==dlg.sel);dlg.sel=i;hl();e.preventDefault()}
+    else if(e.code==='ArrowUp'||e.code==='KeyW'){let i=dlg.sel;do{i=(i-1+n)%n}while(dlg.opts[i].disabled&&i!==dlg.sel);dlg.sel=i;hl();e.preventDefault()}
+    else if(['Enter','Space','KeyE'].includes(e.code)){if(!e.repeat)choose(dlg.sel);e.preventDefault()}
+    else if(e.code==='Escape'){closeDlg()}
+    else if(/^Digit[1-9]$/.test(e.code)){choose(+e.code.slice(5)-1)}
+    return;
+  }
+  if(KMAP[e.code]){keys[KMAP[e.code]]=1;e.preventDefault()}
+  if(['KeyE','Space','Enter'].includes(e.code)){if(!e.repeat)act();e.preventDefault()}
+  if(['KeyL','Tab','KeyK'].includes(e.code)){ledger();e.preventDefault()}
+  if(e.code==='Escape'&&fishing){fishing=null}
+});
+addEventListener('keyup',e=>{if(KMAP[e.code])keys[KMAP[e.code]]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+for(const b of document.querySelectorAll('#touch button')){
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='act'){dlg?choose(dlg.sel):act()}else if(k==='led'){if(!dlg)ledger()}else keys[k]=1});
+  for(const ev of ['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>{if(keys[k]!==undefined)keys[k]=0});
+}
+if(matchMedia('(pointer:coarse)').matches){$('touch').hidden=false;document.body.classList.add('touch')}
+function act(){
+  if(paused||!started)return;
+  if(fishing){fishAct();return}
+  if(player.busy)return;
+  const t=findTarget();if(t)t.act();
+}
+function ledger(){
+  if(!started||dlg)return;
+  const bg=BACKGROUNDS.find(b=>b.id===state.bg);
+  const el=document.createElement('div');
+  el.innerHTML=`<div>${RANKS[state.rank]} · ${bg.name}</div><div style="opacity:.8;margin-bottom:.4em">${bg.perk}</div>`+
+    Object.keys(SKILLS).map(k=>{const l=L(k),cur=XP[l-1]??0,nx=XP[l];const pct=nx?((state.xp[k]-cur)/(nx-cur)*100):100;return `<div class="sk"><span>${SKILLS[k]}</span><b>Lv ${l}</b><div class="bar"><i style="width:${pct}%"></i></div></div>`}).join('')+
+    `<div style="margin-top:.5em;opacity:.85">Crates hauled ${state.stats.crates} · Fish caught ${state.stats.fish} · Muck shoveled ${state.stats.muck} · Horses groomed ${state.stats.groom}</div>`+
+    `<div style="margin-top:.5em;opacity:.7">Move: WASD or arrows. Use: E or Space. Book: L or Tab.</div>`;
+  dialog(state.name,el,[{label:'Close'},{label:'Start a new life (erases this save)',fn:()=>dialog('Start over?','This erases your current life.',[{label:'Yes, start over',fn:()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}location.reload()}},{label:'No'}])}]);
+}
+
+// ===================== update =====================
+function blocked(x,y){
+  const pts=[[x-5,y-5],[x+5,y-5],[x-5,y],[x+5,y]];
+  for(const [a,b] of pts){const tx=Math.floor(a/T),ty=Math.floor(b/T);if(!inMap(tx,ty)||solid[gi(tx,ty)])return true}
+  return false;
+}
+let prevHour=6;
+function update(dt){
+  // world bits that run even when paused (visuals)
+  for(const f of floaters)f.t+=dt;floaters=floaters.filter(f=>f.t<1.4);
+  for(const h of horses){
+    h.anim+=dt;
+    if(h.wait>0){h.wait-=dt;h.moving=false;if(h.wait<=0){h.tx=rand(4*16,11*16);h.ty=rand(8*16+8,12*16+10)}}
+    else{const dx=h.tx-h.x,dy=h.ty-h.y,d=Math.hypot(dx,dy);if(d<1){h.wait=rand(2,6)}else{h.moving=true;h.x+=dx/d*14*dt;h.y+=dy/d*14*dt;if(Math.abs(dx)>.5)h.dir=dx>0?1:0}}
+  }
+  for(const w of walkers){
+    if(w.wait>0){w.wait-=dt;w.moving=false;continue}
+    const [tx,ty]=w.path[w.i],gx=tx*16+8,gy=ty*16+12,dx=gx-w.x,dy=gy-w.y,d=Math.hypot(dx,dy);
+    if(d<1){w.i=(w.i+1)%w.path.length;w.wait=rand(1,4)}
+    else{const near=started&&Math.hypot(player.x-w.x,player.y-w.y)<14;if(!near){w.moving=true;w.x+=dx/d*28*dt;w.y+=dy/d*28*dt;w.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?3:2):(dy>0?0:1);w.t+=dt}}
+  }
+  if(paused||!started)return;
+
+  // time: 2.5 game minutes per real second
+  state.time+=dt*2.5;
+  const h=hour();
+  if(Math.floor(h)!==prevHour){prevHour=Math.floor(h);if(prevHour===18)toast('Evening falls. Bram closes the docks.');if(prevHour===20)toast('Odo shuts the stable for the night.');if(prevHour===24)toast('It\'s midnight. Find a bed before 2 am.','#e5604d');if(prevHour===1)toast('You can barely keep your eyes open...','#e5604d');save()}
+  if(h>=26){sleep('straw',true);return}
+  if(h<20&&state.time-lastMuck>45){lastMuck=state.time;spawnMuck()}
+
+  // fishing
+  if(fishing){
+    fishing.t+=dt;
+    if(fishing.state==='wait'&&fishing.t>fishing.wait){fishing.state='bite';fishing.t=0;fishing.win=.45+.08*L('fish');sfx.bite()}
+    else if(fishing.state==='bite'&&fishing.t>fishing.win){toast('It got away!');fishing=null;addXp('fish',1)}
+    if(keys.up||keys.down||keys.left||keys.right){if(fishing&&fishing.state==='wait'){fishing=null}}
+    player.moving=false;return;
+  }
+  if(player.busy){player.busy.t+=dt;player.moving=false;if(player.busy.t>=player.busy.dur){const d=player.busy.done;player.busy=null;d()}return}
+
+  // movement
+  let mx=(keys.right?1:0)-(keys.left?1:0), my=(keys.down?1:0)-(keys.up?1:0);
+  if(mx||my){
+    if(mx&&my){mx*=.7071;my*=.7071}
+    let sp=62*(state.bg==='orphan'?1.15:1);
+    if(player.carry)sp*=Math.min(.95,.7+.04*(L('str')-1));
+    if(state.energy<=0)sp*=.75;
+    const nx=player.x+mx*sp*dt, ny=player.y+my*sp*dt;
+    if(!blocked(nx,player.y))player.x=nx;
+    if(!blocked(player.x,ny))player.y=ny;
+    player.dir=Math.abs(mx)>Math.abs(my)?(mx>0?3:2):(my>0?0:1);
+    player.anim+=dt;player.moving=true;
+  } else {player.moving=false;player.anim=0}
+  player.x=clamp(player.x,6,MW*T-6);player.y=clamp(player.y,6,MH*T-1);
+  state.x=player.x;state.y=player.y;state.dir=player.dir;
+}
+
+// ===================== render =====================
+const lc=document.createElement('canvas');lc.width=VW;lc.height=VH;const lg=lc.getContext('2d');
+let cam={x:0,y:0},titlePan=0,now=0;
+function darkness(){
+  if(!state)return 0;const h=hour();
+  if(h<6.5)return .6*(1-(h-6)/.5);
+  if(h<17.5)return 0; if(h<20.5)return (h-17.5)/3*.7; return .7;
+}
+function drawGroundTile(x,y,sx,sy){
+  const i=gi(x,y),t=ground[i],v=variant[i];
+  let img=t===PA?TILE.path[v%2]:t===WA?TILE.water:t===PL?TILE.plank:t===SA?TILE.sand:t===FLW?TILE.flower[v%2]:TILE.grass[v];
+  ctx.drawImage(img,sx,sy);
+  if(t===WA){
+    const ph=(now*1.2+x*.7+y*1.3);
+    const o=Math.floor((Math.sin(ph)+1)*3);
+    px(ctx,sx+2+o,sy+4+(x%3),4,1,'#5d98cf');px(ctx,sx+9-o,sy+11-(y%2),3,1,'#4b88c2');
+    if(y>0&&ground[gi(x,y-1)]!==WA){px(ctx,sx,sy,16,2,'#9ccbe8');px(ctx,sx+((Math.floor(now*3)+x)%4)*4,sy+2,3,1,'#cfe8f5')}
+  }
+  if(t===PL&&y>0&&ground[gi(x,y+1)]===WA&&(y+1)<MH){px(ctx,sx,sy+15,16,1,'#3e2814')}
+}
+function drawFence(x,y,sx,sy){
+  const f=(a,b)=>fence.has(gi(a,b));
+  px(ctx,sx+6,sy+4,4,11,'#7a5634');px(ctx,sx+6,sy+4,4,1,'#a47a4a');px(ctx,sx+6,sy+14,4,1,'#00000040');
+  if(f(x-1,y)){px(ctx,sx,sy+6,7,2,'#946a40');px(ctx,sx,sy+10,7,2,'#946a40')}
+  if(f(x+1,y)){px(ctx,sx+9,sy+6,7,2,'#946a40');px(ctx,sx+9,sy+10,7,2,'#946a40')}
+  if(f(x,y+1)){px(ctx,sx+7,sy+15,2,8,'#946a40')}
+}
+function drawBuilding(b,ox,oy,dark){
+  const X=b.x*T-ox,Y=b.y*T-oy,W=b.w*T,H=b.h*T,rh=(b.h-2)*T;
+  // wall
+  px(ctx,X,Y+rh,W,H-rh,b.wall);
+  for(let i=0;i<=b.w;i++)px(ctx,X+i*T-(i===b.w?2:0),Y+rh,2,H-rh,'#5e3c1e');
+  px(ctx,X,Y+rh,W,2,'#5e3c1e');px(ctx,X,Y+H-2,W,2,'#4a3020');
+  // windows
+  if(!b.open){
+    const wins=[];for(let i=1;i<b.w-1;i+=2)if(!b.door||i!==b.door[0]-b.x)wins.push(i);
+    for(const i of wins){const wx=X+i*T+4,wy=Y+rh+6;px(ctx,wx-1,wy-1,10,9,'#5e3c1e');px(ctx,wx,wy,8,7,dark>.2?'#ffd77a':'#6d8fb0');px(ctx,wx+3,wy,1,7,'#5e3c1e');px(ctx,wx,wy+3,8,1,'#5e3c1e');if(dark<=.2)px(ctx,wx+1,wy+1,2,1,'#b9d4ea')}
+  } else {px(ctx,X+4,Y+rh+4,W-8,H-rh-6,'#3a2616');px(ctx,X+8,Y+rh+18,W-16,6,'#d8b65a');px(ctx,X+12,Y+rh+16,8,3,'#e8cc78')}
+  if(b.door){const dx=b.door[0]*T-ox+3,dy=Y+H-15;px(ctx,dx-1,dy-1,12,16,'#3e2814');px(ctx,dx,dy,10,15,'#7a4a28');px(ctx,dx+4,dy,1,15,'#5e3c1e');px(ctx,dx+7,dy+7,1,2,'#ffd45c')}
+  // roof
+  const r=b.roof;
+  px(ctx,X-3,Y-2,W+6,rh+4,'#3a2616');
+  px(ctx,X-2,Y-1,W+4,rh+2,r);
+  for(let y=Y+3;y<Y+rh;y+=4){px(ctx,X-2,y,W+4,1,'#00000033');if(!b.thatch)for(let x=X+((y>>2)%2)*6;x<X+W;x+=12)px(ctx,x,y-3,1,3,'#00000022')}
+  if(b.thatch)for(let x=X;x<X+W;x+=3)px(ctx,x,Y+rh-1,1,3,'#a8863a');
+  px(ctx,X-2,Y-1,W+4,2,'#ffffff30');
+  if(b.id==='inn'){px(ctx,X+W-24,Y-10,8,12,'#7a6a5a');px(ctx,X+W-24,Y-10,8,2,'#5a4a3a');const s=(now*8)%12;px(ctx,X+W-22+Math.sin(now*2)*2,Y-14-s,3,3,`rgba(220,220,220,${.6-s/24})`)}
+  // sign
+  if(b.icon){const sx=b.door[0]*T-ox+16,sy=Y+rh+2;px(ctx,sx,sy,1,4,'#3e2814');px(ctx,sx-4,sy+4,10,8,'#c9a56b');px(ctx,sx-4,sy+4,10,1,'#e2cc92');
+    if(b.icon==='mug'){px(ctx,sx-1,sy+6,4,5,'#e8e0d0');px(ctx,sx+3,sy+7,1,2,'#e8e0d0');px(ctx,sx-1,sy+6,4,1,'#fff')}
+    if(b.icon==='seal'){px(ctx,sx-1,sy+6,4,4,'#b8453a');px(ctx,sx,sy+10,2,2,'#b8453a')}
+    if(b.icon==='crate')drawCrate(ctx,sx-2,sy+6,6);}
+}
+function drawProp(p,sx,sy,dark){
+  if(p.k==='crates'){drawCrate(ctx,sx,sy+2,14);drawCrate(ctx,sx+3,sy-8,11)}
+  if(p.k==='well'){px(ctx,sx+1,sy+5,14,10,'#8a8a90');px(ctx,sx+1,sy+5,14,2,'#a8a8b0');px(ctx,sx+4,sy+7,8,4,'#1d3550');px(ctx,sx+2,sy-6,1,12,'#5e3c1e');px(ctx,sx+13,sy-6,1,12,'#5e3c1e');px(ctx,sx,sy-9,16,4,'#8a4a2a');px(ctx,sx+7,sy-5,2,5,'#a47a4a')}
+  if(p.k==='lamp'){px(ctx,sx+7,sy+2,2,13,'#3e2814');px(ctx,sx+5,sy-2,6,5,'#2a1d14');px(ctx,sx+6,sy-1,4,3,dark>.15?'#ffe08a':'#7a6a4a');px(ctx,sx+5,sy+14,6,2,'#00000040')}
+  if(p.k==='barrel'){px(ctx,sx+3,sy+2,10,13,'#8a5a2a');px(ctx,sx+3,sy+4,10,1,'#4a4a50');px(ctx,sx+3,sy+11,10,1,'#4a4a50');px(ctx,sx+3,sy+2,10,1,'#a47a4a')}
+  if(p.k==='board'){px(ctx,sx+2,sy+6,1,9,'#5e3c1e');px(ctx,sx+13,sy+6,1,9,'#5e3c1e');px(ctx,sx,sy-2,16,10,'#8a5a2a');px(ctx,sx+1,sy-1,14,8,'#c9a56b');px(ctx,sx+3,sy,4,5,'#f0e6d0');px(ctx,sx+9,sy+1,4,4,'#f0e6d0');px(ctx,sx+4,sy+1,2,1,'#b8453a')}
+}
+function render(){
+  const tx=started?player.x:200+Math.sin(titlePan*.12)*120, ty=started?player.y-8:180+Math.cos(titlePan*.09)*50;
+  cam.x=Math.round(clamp(tx-VW/2,0,MW*T-VW));cam.y=Math.round(clamp(ty-VH/2,0,MH*T-VH));
+  const ox=cam.x,oy=cam.y,dark=darkness();
+  const x0=Math.floor(ox/T),y0=Math.floor(oy/T),x1=Math.min(MW-1,x0+VW/T+1),y1=Math.min(MH-1,y0+Math.ceil(VH/T)+1);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawGroundTile(x,y,x*T-ox,y*T-oy);
+  // flat things
+  for(const m of muck){const X=Math.round(m.x-ox),Y=Math.round(m.y-oy);px(ctx,X-5,Y-1,10,4,'#5a3a1a');px(ctx,X-3,Y-3,6,3,'#6e4a22');px(ctx,X-1,Y-4,3,2,'#7d5a2e');px(ctx,X-4,Y+2,8,1,'#00000040');if(Math.floor(now*6+m.s*9)%2)px(ctx,X+3,Y-7,1,1,'#222');else px(ctx,X-3,Y-8,1,1,'#222')}
+  if(fishing){const X=Math.round(fishing.bx-ox),Y=Math.round(fishing.by-oy),dip=fishing.state==='bite'?2:Math.round(Math.sin(now*3));
+    ctx.strokeStyle='#e8e0d0aa';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(player.x-ox)+(player.dir===2?-6:player.dir===3?6:4)+.5,Math.round(player.y-oy)-12);ctx.lineTo(X+.5,Y+dip);ctx.stroke();
+    px(ctx,X-1,Y-1+dip,3,3,'#e5604d');px(ctx,X-1,Y-1+dip,3,1,'#fff');if(fishing.state==='bite'){const r=(fishing.t*20)%8;ctx.strokeStyle='#cfe8f5';ctx.strokeRect(X-2-r,Y-r/2,4+r*2,2+r)}}
+  // sorted objects
+  const objs=[];
+  for(const t of trees)objs.push({y:t.y*T+15,d:()=>ctx.drawImage(TREE[t.v],t.x*T-4-ox,t.y*T+16-32-oy)});
+  for(const b of buildings)objs.push({y:(b.y+b.h)*T-1,d:()=>drawBuilding(b,ox,oy,dark)});
+  for(const f of fence){const x=f%MW,y=Math.floor(f/MW);objs.push({y:y*T+14,d:()=>drawFence(x,y,x*T-ox,y*T-oy)})}
+  for(const p of props)objs.push({y:p.y*T+15,d:()=>drawProp(p,p.x*T-ox,p.y*T-oy,dark)});
+  for(const h of horses)objs.push({y:h.y,d:()=>drawHorse(ctx,{...h,x:h.x-ox,y:h.y-oy})});
+  for(const n of npcs)objs.push({y:n.y*T+12,d:()=>drawPerson(ctx,n.x*T+8-ox,n.y*T+12-oy+(Math.floor(now*1.5+n.x)%2?0:0),n.dir,0,n.c)});
+  for(const w of walkers)objs.push({y:w.y,d:()=>drawPerson(ctx,w.x-ox,w.y-oy,w.dir,w.moving?1+Math.floor(w.t*6)%2:0,w.c)});
+  if(started){
+    const step=player.moving?1+Math.floor(player.anim*8)%2:0;
+    let pdir=player.dir,pstep=step;
+    if(player.busy){pstep=1+Math.floor(player.busy.t*6)%2}
+    objs.push({y:player.y,d:()=>{drawPerson(ctx,player.x-ox,player.y-oy,pdir,pstep,state.look,player.carry);
+      if(player.busy){const X=Math.round(player.x-ox),Y=Math.round(player.y-oy);px(ctx,X-8,Y-26,16,3,'#000a');px(ctx,X-7,Y-25,Math.round(14*player.busy.t/player.busy.dur),1,'#8fd16a')}}});
+  }
+  objs.sort((a,b)=>a.y-b.y);for(const o of objs)o.d();
+  // night
+  if(dark>0){
+    lg.globalCompositeOperation='source-over';lg.clearRect(0,0,VW,VH);lg.fillStyle=`rgba(12,16,48,${dark})`;lg.fillRect(0,0,VW,VH);
+    lg.globalCompositeOperation='destination-out';
+    const light=(x,y,r,a=1)=>{const g=lg.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=g;lg.fillRect(x-r,y-r,r*2,r*2)};
+    for(const p of props)if(p.k==='lamp')light(p.x*T+8-ox,p.y*T-oy,44);
+    for(const b of buildings)if(b.door)light(b.door[0]*T+8-ox,(b.y+b.h)*T-oy,26,.7);
+    if(started)light(player.x-ox,player.y-8-oy,30,.6);
+    ctx.drawImage(lc,0,0);
+    ctx.globalCompositeOperation='lighter';
+    for(const p of props)if(p.k==='lamp'){const x=p.x*T+8-ox,y=p.y*T-oy,g=ctx.createRadialGradient(x,y,0,x,y,30);g.addColorStop(0,`rgba(255,190,90,${.22*dark})`);g.addColorStop(1,'rgba(255,190,90,0)');ctx.fillStyle=g;ctx.fillRect(x-30,y-30,60,60)}
+    ctx.globalCompositeOperation='source-over';
+  } else if(state){const h=hour();if(h>16&&h<17.5){ctx.fillStyle=`rgba(255,140,60,${(h-16)/1.5*.08})`;ctx.fillRect(0,0,VW,VH)}}
+  // overlays above lighting
+  ctx.font='600 8px "Pixelify Sans",monospace';ctx.textAlign='center';
+  for(const f of floaters){const a=1-f.t/1.4;ctx.fillStyle=`rgba(0,0,0,${a*.7})`;ctx.fillText(f.text,Math.round(f.x-ox)+1,Math.round(f.y-oy-f.t*14)+1);ctx.globalAlpha=a;ctx.fillStyle=f.col;ctx.fillText(f.text,Math.round(f.x-ox),Math.round(f.y-oy-f.t*14));ctx.globalAlpha=1}
+  if(fishing&&fishing.state==='bite'){const X=Math.round(player.x-ox),Y=Math.round(player.y-oy)-30;px(ctx,X-3,Y-2,7,11,'#fff');px(ctx,X-2,Y-1,5,9,'#e5604d');px(ctx,X,Y,1,5,'#fff');px(ctx,X,Y+6,1,1,'#fff')}
+}
+
+// ===================== HUD =====================
+let hudCache='';
+function hud(){
+  if(!started)return;
+  const e=Math.round(state.energy),bg=BACKGROUNDS.find(b=>b.id===state.bg);
+  const t=findTarget();
+  const h=`<div class="nm">${state.name}</div><div class="row"><span class="rk">${RANKS[state.rank]}</span><span>${state.coins}c</span></div>
+  <div class="row"><span>Energy</span><span>${e}/${state.maxE}</span></div><div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>
+  <div class="row" style="font-size:.85em;opacity:.85"><span>Str ${L('str')}</span><span>Fish ${L('fish')}</span><span>Husb ${L('husb')}</span><span>Rep ${state.rep}</span></div>`;
+  if(h!==hudCache){$('hud').innerHTML=h;hudCache=h}
+  $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day}${state.room>0?` · Room ${state.room}n`:''}`;
+  const g=state.rank>=1?`<h3>Freeman reached</h3><div>Next rank, Guildsman, comes in a later build.</div>`:`<h3>Goal: become a Freeman</h3>`+checks().map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then visit the Reeve's Hall (8 am to 6 pm)</div>`;
+  if($('goal').dataset.h!==g){$('goal').innerHTML=g;$('goal').dataset.h=g}
+  const pr=$('prompt');
+  let ptxt='';
+  if(fishing)ptxt=fishing.state==='bite'?'<kbd>E</kbd> Pull now!':'Waiting for a bite… (move to stop)';
+  else if(t&&!dlg)ptxt=`<kbd>E</kbd> ${t.label}`;
+  pr.hidden=!ptxt;if(pr.innerHTML!==ptxt)pr.innerHTML=ptxt;
+}
+
+// ===================== title & start =====================
+function showWho(){const s=pendingLife,bg=BACKGROUNDS.find(b=>b.id===s.bg);$('who').innerHTML=`You are <b>${s.name}</b>, a ${bg.name.toLowerCase()}.<br><span style="opacity:.85">${bg.story}</span><br>Perk: ${bg.perk}<br>You have 3 coins, a straw bed and no skills.`}
+showWho();
+const existing=loadSave();if(existing)$('bCont').hidden=false;
+$('bRoll').onclick=()=>{pendingLife=rollLife();showWho();sfx.ui()};
+$('bStart').onclick=()=>begin(pendingLife,null);
+$('bCont').onclick=()=>begin(existing.state,existing);
+function begin(s,saved){
+  state=s;player.x=s.x;player.y=s.y;player.dir=s.dir||0;
+  if(saved&&saved.horses)saved.horses.forEach((g,i)=>{if(horses[i])horses[i].groomed=g});
+  prevHour=Math.floor(hour());lastMuck=state.time;muck=[];for(let i=0;i<4;i++)spawnMuck();
+  $('title').hidden=true;for(const id of ['hud','clock','goal'])$(id).hidden=false;
+  started=true;paused=false;sfx.lvl();save();
+  if(!state.seenHelp){state.seenHelp=true;const bg=BACKGROUNDS.find(b=>b.id===state.bg);
+    dialog(`Day 1: ${state.name}`,`${bg.story}\n\nYou own 3 coins, a straw bed in a lean-to, and nothing else. Work odd jobs to earn coins and build skills:\n\n• Haul crates at the docks (southeast) for Bram.\n• Fish off the pier and sell to Old Mae.\n• Muck out Odo's stable (northwest).\n\nEvery job costs energy. Eat at the inn and sleep before 2 am. Your goal panel shows how to rise from Peasant to Freeman.\n\nMove with WASD or arrows, use things with E or Space, open your book with L.`,[{label:"Let's work"}])}
+}
+
+// ===================== loop =====================
+let last=performance.now();
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;now+=dt;titlePan+=dt;
+  update(dt);render();hud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__game={get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
+}
+</script>
+</body>
+</html>
