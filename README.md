@@ -11,6 +11,8 @@ A pixel-art rags-to-riches life sim. You start as a nobody with 3 coins and a st
   - Shovel muck and groom horses at the stable (Husbandry)
 - Day/night cycle with energy; eat at the inn, sleep before 2 am or pass out
 - Random starting life: Orphan, Farmhand's kid or Disgraced squire, each with a perk
+- Walk inside the inn, Reeve's Hall, warehouse, your lean-to and your rented room
+- Decorate your home: buy furniture (beds, rugs, tables, candles, plants, shelves, paintings), place and move it, repaint walls and change floors. Comfort gives bonus energy when you wake, and better beds restore more
 - Rent a room at the inn, then swear the Freeman's oath at the Reeve's Hall
 - Auto-saves in the browser
 

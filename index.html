@@ -250,6 +250,7 @@ function rollLife(){
     xp:{str:bg.id==='squire'?10:0, fish:0, husb:bg.id==='farm'?10:0},
     day:1, time:6*60, room:0, x:15*16+8, y:16*16+12, dir:0,
     stats:{crates:0,fish:0,muck:0,groom:0}, wellDay:0, seenHelp:false,
+    homes:defaultHomes(), store:{}, scene:null,
   };
 }
 let pendingLife = rollLife();
@@ -301,14 +302,15 @@ function choose(i){const op=dlg.opts[i];if(!op||op.disabled)return;sfx.ui();clos
 const tileRect=(x,y,w=1,h=1)=>({x:x*T,y:y*T,w:w*T,h:h*T});
 const isDay=()=>hour()>=6&&hour()<18;
 function inter(){
+  if(scene)return interInside();
   const list=[];
   for(const m of muck) list.push({r:{x:m.x-8,y:m.y-8,w:16,h:16},label:'Shovel muck',act:()=>doMuck(m)});
   for(const h of horses) list.push({r:{x:h.x-9,y:h.y-12,w:18,h:14},label:'Groom horse',act:()=>doGroom(h)});
   list.push({r:tileRect(24,21,2,2),label:player.carry?'You already have a crate':'Lift a crate',act:pickCrate});
-  list.push({r:tileRect(7,20),label:player.carry?'Deliver crate':'Warehouse',act:deliverCrate});
-  list.push({r:tileRect(19,8),label:'Enter the Tipsy Heron',act:innMenu});
-  list.push({r:tileRect(31,8),label:"Enter the Reeve's Hall",act:hallMenu});
-  list.push({r:tileRect(15,15),label:'Your straw bed',act:shackMenu});
+  list.push({r:tileRect(7,20),label:player.carry?'Deliver crate':'Enter the warehouse',act:()=>player.carry?deliverCrate():tryEnter('ware')});
+  list.push({r:tileRect(19,8),label:'Enter the Tipsy Heron',act:()=>tryEnter('inn')});
+  list.push({r:tileRect(31,8),label:"Enter the Reeve's Hall",act:()=>tryEnter('hall')});
+  list.push({r:tileRect(15,15),label:'Enter your lean-to',act:()=>tryEnter('shack')});
   list.push({r:tileRect(22,13),label:'Drink from the well',act:well});
   list.push({r:tileRect(23,9),label:'Read the notice board',act:board});
   for(const n of npcs) list.push({r:tileRect(n.x,n.y),label:'Talk to '+n.name,act:()=>talk(n)});
@@ -322,6 +324,7 @@ function findTarget(){
   let best=null,bd=1e9;
   for(const it of inter()){const r=it.r;const cx=clamp(qx,r.x,r.x+r.w),cy=clamp(qy,r.y,r.y+r.h);const d=Math.hypot(cx-qx,cy-qy);if(d<7&&d<bd){bd=d;best=it}}
   if(best)return best;
+  if(scene)return null;
   const tx=Math.floor(qx/T),ty=Math.floor((player.y-2+dy*12)/T),ptx=Math.floor(player.x/T),pty=Math.floor((player.y-2)/T);
   if(inMap(tx,ty)&&ground[gi(ptx,pty)]===PL&&ground[gi(tx,ty)]===WA&&!player.carry) return {label:'Cast your line',act:castLine,fish:[tx,ty]};
   return null;
@@ -380,13 +383,12 @@ function innMenu(){
     {label:`Rent a room for ${ROOM.nights} nights (${ROOM.cost}c)`,disabled:state.coins<ROOM.cost,fn:()=>{state.coins-=ROOM.cost;state.room+=ROOM.nights;toast(`Room rented: ${state.room} nights. Sleep here for full energy.`,'#8fd16a');sfx.coin();save()}},
     {label:'Buy bread, +25 energy (2c)',disabled:state.coins<2,fn:()=>{state.coins-=2;state.energy=Math.min(state.maxE,state.energy+25);float('+25 energy','#8fd16a')}},
     {label:'Buy hot stew, +60 energy (5c)',disabled:state.coins<5,fn:()=>{state.coins-=5;state.energy=Math.min(state.maxE,state.energy+60);float('+60 energy','#8fd16a')}},
-    {label:'Sleep in your room (full energy)',disabled:r<=0,fn:()=>sleep('room')},
+    {label:'Go up to your room',disabled:r<=0,fn:goRoom},
     {label:'Leave'}]);
 }
 function shackMenu(){dialog('Your lean-to','A pile of straw under a leaky roof. It is free, and it is yours (sort of).\n\nSleeping here restores you to 60% energy. A rented room at the inn restores 100%.',[{label:'Sleep until morning',fn:()=>sleep('straw')},{label:'Not yet'}])}
 function hallMenu(){
   if(state.rank>=1){dialog("Reeve's Hall",`Reeve Hollis nods. "Freeman ${state.name.split(' ')[0]}. The guilds will want to meet you soon."\n\nThe next rank, Guildsman, is coming in a future update.`);return}
-  if(hour()<8||hour()>=18){dialog("Reeve's Hall",'The door is barred. Hall hours are 8 am to 6 pm.');return}
   const c=checks();
   const lines=c.map(x=>(x.ok?'✔ ':'✘ ')+x.t).join('\n');
   dialog("Reeve's Hall",`Reeve Hollis peers over a ledger. "You want to be a Freeman? Let's see."\n\n${lines}`,[
@@ -407,19 +409,259 @@ function rankUp(){
   const b=$('banner');b.innerHTML='You are a Freeman<small>Peasant → Freeman</small>';b.style.opacity=1;setTimeout(()=>b.style.opacity=0,3500);
   setTimeout(()=>dialog('A Freeman of the village',`Reeve Hollis stamps the ledger. You are no longer nobody.\n\nPerk: +10 max energy.\n\nThis is the end of the prototype. Next on the road: guild careers (Merchant, Craftsman, Adventurer, Scholar, Farmer), buying property, and the climb to Guildsman, Burgher, Knight, Lord and Noble.\n\nIt took you ${state.day} day${state.day>1?'s':''}. You can keep playing.`),1200);
 }
-function sleep(where,passedOut){
-  state.day++;state.time=6*60;player.carry=false;fishing=null;player.busy=null;
+function sleep(hid,passedOut){
+  if(hid==='room'&&state.room<=0)hid='shack';
+  state.day++;state.time=6*60;player.carry=false;fishing=null;player.busy=null;placing=null;
   const hadRoom=state.room>0;
   if(state.room>0)state.room--;
+  const q=bedQuality(hid),cf=Math.min(25,comfort(hid));
   if(passedOut){const lost=Math.floor(state.coins*.2);state.coins-=lost;state.rep-=3;state.energy=Math.round(state.maxE*.4);
-    const p=doorSpot(15,15);player.x=p.x;player.y=p.y;player.dir=0;
-    dialog('You passed out',`You collapsed in the street at 2 am. Someone dragged you to your straw bed${lost?`, and someone else lightened your purse by ${lost}c`:''}.\n\nReputation -3. Energy 40%.\n\nDay ${state.day} begins.`);}
-  else{state.energy=where==='room'&&hadRoom?state.maxE:Math.max(state.energy,Math.round(state.maxE*.6));
-    dialog(`Day ${state.day}`,`${where==='room'?'You wake rested in a real bed.':'You wake with straw in your hair.'} Energy ${Math.round(state.energy)}/${state.maxE}.${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out.':''}`);}
+    enterScene('shack');
+    dialog('You passed out',`You collapsed at 2 am. Someone dragged you to your lean-to${lost?`, and someone else lightened your purse by ${lost}c`:''}.\n\nReputation -3. Energy 40%.\n\nDay ${state.day} begins.`);}
+  else{state.energy=Math.min(state.maxE,Math.max(state.energy,Math.round(state.maxE*q))+cf);
+    enterScene(hid);
+    dialog(`Day ${state.day}`,`${q>=1?'You wake rested in a real bed.':q>=.8?'You wake warm under a wool blanket.':q>=.6?'You wake with straw in your hair.':'You wake stiff from sleeping on the floor.'}${cf?` Your cozy home gives +${cf} energy.`:''} Energy ${Math.round(state.energy)}/${state.maxE}.${state.room>0?`\nRoom: ${state.room} night${state.room>1?'s':''} left.`:hadRoom?'\nYour room rental has run out. Your things in it are kept safe for when you rent again.':''}`);}
   muck=[];for(let i=0;i<4;i++)spawnMuck();lastMuck=state.time;save();
 }
 function doorSpot(x,y){return{x:x*T+8,y:(y+1)*T+10}}
 function spawnMuck(){if(muck.length>=6)return;for(let k=0;k<20;k++){const x=rand(3*16+4,12*16-6),y=rand(8*16+6,13*16-4);if(Math.hypot(x-player.x,y-player.y)>20&&!muck.some(m=>Math.hypot(m.x-x,m.y-y)<14)){muck.push({x,y,s:Math.random()});return}}}
+
+// ===================== interiors =====================
+const FURN = {
+  straw:{n:'Straw bed',w:1,h:2,price:0,comfort:0,bed:.6},
+  woolbed:{n:'Wool bed',w:1,h:2,price:15,comfort:3,bed:.8},
+  rug:{n:'Woven rug',w:2,h:1,price:4,comfort:2,flat:1},
+  stool:{n:'Stool',w:1,h:1,price:3,comfort:1},
+  table:{n:'Small table',w:1,h:1,price:6,comfort:2},
+  candle:{n:'Candle stand',w:1,h:1,price:3,comfort:1,light:1},
+  plant:{n:'Potted fern',w:1,h:1,price:4,comfort:2},
+  chest:{n:'Storage chest',w:1,h:1,price:8,comfort:1},
+  shelf:{n:'Bookshelf',w:1,h:1,price:12,comfort:3},
+  painting:{n:'River painting',w:1,h:1,price:8,comfort:2,wall:1},
+  banner:{n:'Cloth banner',w:1,h:1,price:5,comfort:1,wall:1},
+};
+const WALLS=[{n:'Bare plaster',c:'#b9a88a',p:0},{n:'Whitewash',c:'#e8e2d2',p:3},{n:'Sage green',c:'#8fae86',p:4},{n:'Rose red',c:'#c97a76',p:4},{n:'Sky blue',c:'#88a8c8',p:4},{n:'Honey yellow',c:'#e0c070',p:4}];
+const FLOORS=[{n:'Packed dirt',id:'dirt',p:0},{n:'Wood planks',id:'plank',p:6},{n:'Stone tiles',id:'stone',p:6},{n:'Checkered tiles',id:'check',p:8},{n:'Rush matting',id:'rush',p:3}];
+const FLOORT={plank:TILE.plank,
+  dirt:mk(16,16,g=>speckle(g,'#7d5f40',['#6e5236','#8c6c4a','#5f462e'],30,21)),
+  stone:mk(16,16,g=>{px(g,0,0,16,16,'#8c8a86');px(g,0,0,16,1,'#6a6864');px(g,0,8,16,1,'#6a6864');px(g,0,0,1,8,'#6a6864');px(g,8,8,1,8,'#6a6864');px(g,2,2,5,1,'#a3a19c');px(g,10,10,5,1,'#a3a19c')}),
+  check:mk(16,16,g=>{px(g,0,0,16,16,'#e6dcc6');px(g,0,0,8,8,'#5a4646');px(g,8,8,8,8,'#5a4646')}),
+  rush:mk(16,16,g=>{px(g,0,0,16,16,'#c9a85a');for(let y=0;y<16;y+=2)px(g,0,y,16,1,'#b08f45');for(let x=0;x<16;x+=4)px(g,x+((x>>2)%2)*2,0,1,16,'#d8bb70')})};
+const npcC={keeper:{skin:'#f1c9a0',hair:'#8a2f1c',shirt:'#e8e0d0',pants:'#4a3a2a'},farmer:{skin:'#a8714a',hair:'#3a3a3a',shirt:'#7a8a4a',pants:'#3c3226',hat:'#c7a24f'},reeve:{skin:'#d9a77c',hair:'#cfcfcf',shirt:'#3f5f9a',pants:'#2a2a3a',beard:1},clerk:{skin:'#f1c9a0',hair:'#6b3d1f',shirt:'#8a6a4a',pants:'#3c3226'}};
+const SCENES={
+  inn:{name:'The Tipsy Heron',w:13,h:8,door:6,out:[19,8],floor:'plank',wall:'#d8c49a',fixed:[
+    {k:'counter',x:2,y:3,w:5,h:1,act:()=>innMenu(),label:'Talk to the innkeeper'},
+    {k:'npc',x:4,y:2,c:npcC.keeper,dir:0},
+    {k:'barrel',x:1,y:2},{k:'barrel',x:7,y:2},
+    {k:'fire',x:8,y:1,w:2,h:1,wall:1,light:1},{k:'window',x:4,y:1,wall:1},
+    {k:'table',x:9,y:4},{k:'stool',x:8,y:4},{k:'stool',x:10,y:4},
+    {k:'table',x:3,y:5},{k:'stool',x:2,y:5},
+    {k:'npc',x:4,y:5,c:npcC.farmer,dir:2,act:()=>dialog('A tired farmer',pick(['"Rented rooms come bare. Folk fill them with whatever they can afford."','"A wool bed is worth every coin. Straw bites."','"Old Mae\'s stew is better than the inn\'s. Don\'t tell the innkeeper."'])),label:'Talk to a tired farmer'},
+    {k:'stairs',x:11,y:2,act:()=>goRoom(),label:'Stairs to the guest rooms'}]},
+  hall:{name:"Reeve's Hall",w:9,h:7,door:4,out:[31,8],floor:'stone',wall:'#c9c0ae',fixed:[
+    {k:'desk',x:3,y:3,w:3,h:1,act:()=>hallMenu(),label:'Speak with Reeve Hollis'},
+    {k:'npc',x:4,y:2,c:npcC.reeve,dir:0},
+    {k:'shelf',x:1,y:2},{k:'shelf',x:7,y:2},{k:'banner',x:2,y:1,wall:1},{k:'banner',x:6,y:1,wall:1}]},
+  ware:{name:'Warehouse',w:10,h:7,door:3,out:[7,20],floor:'dirt',wall:'#a08a6a',fixed:[
+    {k:'crate',x:1,y:2},{k:'crate',x:2,y:2},{k:'crate',x:1,y:3},{k:'crate',x:7,y:2},{k:'crate',x:8,y:2},{k:'crate',x:8,y:3},{k:'crate',x:8,y:5},
+    {k:'desk',x:4,y:3,w:2,h:1,act:()=>dialog('Tally clerk',`"Every crate in this village passes my ledger. You've hauled ${state.stats.crates} so far."\n\nBring crates from Bram's dock to the door outside to get paid.`),label:'Talk to the tally clerk'},
+    {k:'npc',x:5,y:2,c:npcC.clerk,dir:0}]},
+  shack:{name:'Your lean-to',w:7,h:6,door:2,out:[15,15],home:'shack',wall:'#a98a62',fixed:[
+    {k:'toolbox',x:1,y:2,act:()=>decorMenu('shack'),label:'Decorate your home'},{k:'window',x:3,y:1,wall:1}]},
+  room:{name:'Your room at the inn',w:9,h:7,door:4,home:'room',exitTo:{scene:'inn',at:[11,3]},fixed:[
+    {k:'roombed',x:7,y:2,w:1,h:2,act:()=>bedMenu('room'),label:'Your bed'},
+    {k:'wardrobe',x:1,y:2,act:()=>decorMenu('room'),label:'Decorate your room'},{k:'window',x:4,y:1,wall:1}]},
+};
+for(const s of Object.values(SCENES))for(const o of s.fixed){o.w=o.w||1;o.h=o.h||1}
+function defaultHomes(){return {shack:{wall:0,floor:0,items:[{id:'straw',x:5,y:2}]},room:{wall:1,floor:1,items:[]}}}
+let scene=null, placing=null;
+const homeOf=s=>s&&s.home?state.homes[s.home]:null;
+const inR=(tx,ty,o)=>tx>=o.x&&tx<o.x+o.w&&ty>=o.y&&ty<o.y+o.h;
+const itemBox=it=>({x:it.x,y:it.y,w:FURN[it.id].w,h:FURN[it.id].h});
+function solidIn(tx,ty){
+  const s=scene;if(ty>=s.h||ty<2||tx<1||tx>s.w-2)return true;
+  if(ty===s.h-1&&tx!==s.door)return true;
+  for(const o of s.fixed)if(!o.wall&&inR(tx,ty,o))return true;
+  const h=homeOf(s);if(h)for(const it of h.items){const f=FURN[it.id];if(f.wall||f.flat)continue;if(inR(tx,ty,itemBox(it)))return true}
+  return false;
+}
+function playerTiles(){const out=[];for(const [a,b] of [[player.x-5,player.y-5],[player.x+5,player.y-5],[player.x-5,player.y],[player.x+5,player.y]])out.push([Math.floor(a/T),Math.floor(b/T)]);return out}
+function bedQuality(hid){let q=hid==='room'?1:.5;for(const it of state.homes[hid].items){const f=FURN[it.id];if(f.bed)q=Math.max(q,f.bed)}return q}
+function comfort(hid){const h=state.homes[hid];return h.items.reduce((a,it)=>a+FURN[it.id].comfort,0)+(h.wall?1:0)+(h.floor?2:0)}
+function tryEnter(id){
+  if(player.carry){toast('Set that crate down first. It goes to the warehouse door.');return}
+  if(id==='hall'&&state.rank<1&&(hour()<8||hour()>=18)){dialog("Reeve's Hall",'The door is barred. Hall hours are 8 am to 6 pm.');return}
+  enterScene(id);
+}
+function enterScene(id,at){
+  const s=SCENES[id];scene=s;state.scene=id;fishing=null;player.busy=null;placing=null;
+  player.x=(at?at[0]:s.door)*T+8;player.y=(at?at[1]:s.h-2)*T+12;player.dir=at?0:1;
+  beep([330,262],.06,'triangle',.05);save();
+}
+function exitScene(){
+  const s=scene;if(s.exitTo){enterScene(s.exitTo.scene,s.exitTo.at);return}
+  scene=null;state.scene=null;const p=doorSpot(s.out[0],s.out[1]);player.x=p.x;player.y=p.y;player.dir=0;
+  beep([262,330],.06,'triangle',.05);save();
+}
+function goRoom(){if(state.room>0)enterScene('room');else dialog('Stairs','The innkeeper clears their throat. "Rooms are for paying guests. 8 coins a week, at the counter."')}
+function interInside(){
+  const s=scene,list=[],h=homeOf(s);
+  for(const o of s.fixed)if(o.act)list.push({r:tileRect(o.x,o.y,o.w,o.h),label:o.label,act:o.act});
+  if(h)for(const it of h.items){const f=FURN[it.id];list.push({r:tileRect(it.x,it.y,f.w,f.h),label:f.bed?`Use ${f.n.toLowerCase()}`:`${f.n} (move or store)`,act:()=>itemMenu(it),flat:f.flat})}
+  return list;
+}
+function bedMenu(hid){
+  const q=bedQuality(hid),cf=Math.min(25,comfort(hid));
+  dialog('Sleep',`Sleeping here restores you to ${Math.round(q*100)}% energy${cf?`, plus ${cf} for your home's comfort`:''}. The night will pass.`,[{label:'Sleep until morning',fn:()=>sleep(hid)},{label:'Not yet'}]);
+}
+function itemMenu(it){
+  const f=FURN[it.id],hid=scene.home,opts=[];
+  if(f.bed)opts.push({label:'Sleep until morning',fn:()=>sleep(hid)});
+  opts.push({label:'Move it',fn:()=>startPlacing(it.id,it)});
+  opts.push({label:'Put it in storage',fn:()=>{const h=state.homes[hid];h.items=h.items.filter(x=>x!==it);state.store[it.id]=(state.store[it.id]||0)+1;save()}});
+  opts.push({label:'Leave it'});
+  dialog(f.n,f.bed?`Restores ${Math.round(f.bed*100)}% energy when you sleep.`:`Comfort +${f.comfort}.`,opts);
+}
+function storeCount(){return Object.values(state.store).reduce((a,b)=>a+b,0)}
+function decorMenu(hid){
+  const h=state.homes[hid],cf=comfort(hid),bq=bedQuality(hid);
+  dialog(hid==='room'?'Decorate your room':'Decorate your lean-to',`Home comfort: ${cf}. Every point gives +1 energy when you wake up here (up to +25).\nBest bed here: ${Math.round(bq*100)}% energy.\nYou have ${state.coins}c.`,[
+    {label:'Buy furniture',fn:()=>shopMenu(hid)},
+    {label:`Place furniture from storage (${storeCount()})`,disabled:!storeCount(),fn:()=>storeMenu(hid)},
+    {label:`Repaint the walls (now ${WALLS[h.wall].n.toLowerCase()})`,fn:()=>paintMenu(hid,'wall')},
+    {label:`Change the floor (now ${FLOORS[h.floor].n.toLowerCase()})`,fn:()=>paintMenu(hid,'floor')},
+    {label:'Done'}]);
+}
+function shopMenu(hid){
+  const opts=Object.entries(FURN).filter(([k,f])=>f.price>0).map(([k,f])=>({label:`${f.n}, ${f.price}c (comfort +${f.comfort}${f.bed?`, sleep ${f.bed*100}%`:''}${f.wall?', hangs on the wall':''})`,disabled:state.coins<f.price,fn:()=>{state.coins-=f.price;sfx.coin();state.store[k]=(state.store[k]||0)+1;startPlacing(k,null)}}));
+  opts.push({label:'Back',fn:()=>decorMenu(hid)});
+  dialog('Furniture catalogue',`The carpenter delivers anything in here the same day. You have ${state.coins}c.`,opts);
+}
+function storeMenu(hid){
+  const opts=Object.entries(state.store).filter(([k,n])=>n>0).map(([k,n])=>({label:`${FURN[k].n}${n>1?` (x${n})`:''}`,fn:()=>startPlacing(k,null)}));
+  opts.push({label:'Back',fn:()=>decorMenu(hid)});
+  dialog('Storage','Pick something to place.',opts);
+}
+function paintMenu(hid,kind){
+  const h=state.homes[hid],list=kind==='wall'?WALLS:FLOORS;
+  const opts=list.map((o,i)=>({label:`${o.n}${i===h[kind]?' (current)':`, ${o.p}c`}`,disabled:i===h[kind]||state.coins<o.p,fn:()=>{state.coins-=o.p;h[kind]=i;if(o.p)sfx.coin();toast(`${kind==='wall'?'Walls':'Floor'}: ${o.n.toLowerCase()}.`);save()}}));
+  opts.push({label:'Back',fn:()=>decorMenu(hid)});
+  dialog(kind==='wall'?'Repaint the walls':'Change the floor',`Changing it costs the price shown. Anything besides the free option adds comfort.`,opts);
+}
+function startPlacing(id,it){
+  const f=FURN[id];
+  let x=it?it.x:Math.floor(player.x/T)+DV[player.dir][0], y=it?it.y:(f.wall?1:Math.floor((player.y-3)/T)+DV[player.dir][1]);
+  placing={id,it,x,y,rep:0};clampPlace();
+  if(!f.wall&&!canPlace(placing.x,placing.y)){outer:for(let yy=2;yy<scene.h-1;yy++)for(let xx=1;xx<scene.w-1;xx++)if(canPlace(xx,yy)){placing.x=xx;placing.y=yy;break outer}}
+  toast(`Placing ${f.n.toLowerCase()}. Move with arrows, E to place, Esc to cancel.`);
+}
+function clampPlace(){const f=FURN[placing.id];placing.x=clamp(placing.x,1,scene.w-1-f.w);placing.y=f.wall?1:clamp(placing.y,2,scene.h-1-f.h)}
+function canPlace(x,y){
+  const p=placing,f=FURN[p.id],h=homeOf(scene),pt=playerTiles();
+  for(let j=0;j<f.h;j++)for(let i=0;i<f.w;i++){
+    const cx=x+i,cy=y+j;
+    if(cx<1||cx>scene.w-2)return false;
+    if(f.wall){if(cy!==1)return false}else{if(cy<2||cy>scene.h-2)return false;if(cx===scene.door&&cy===scene.h-2)return false}
+    for(const o of scene.fixed)if(!!o.wall===!!f.wall&&inR(cx,cy,o))return false;
+    for(const it of h.items){if(it===p.it)continue;const g=FURN[it.id];if(!!g.wall!==!!f.wall||!!g.flat!==!!f.flat)continue;if(inR(cx,cy,itemBox(it)))return false}
+    if(!f.wall&&!f.flat&&pt.some(([a,b])=>a===cx&&b===cy))return false;
+  }
+  return true;
+}
+function placeConfirm(){
+  const p=placing;if(!canPlace(p.x,p.y)){sfx.bad();toast("It won't fit there.",'#e5604d');return}
+  const h=homeOf(scene);
+  if(p.it){p.it.x=p.x;p.it.y=p.y}else{h.items.push({id:p.id,x:p.x,y:p.y});state.store[p.id]--}
+  placing=null;sfx.ui();float(`Comfort ${comfort(scene.home)}`,'#9fe0ff');save();
+}
+function updatePlacing(dt){
+  placing.rep-=dt;
+  const mx=(keys.right?1:0)-(keys.left?1:0),my=(keys.down?1:0)-(keys.up?1:0);
+  if((mx||my)&&placing.rep<=0){placing.x+=mx;placing.y+=my;clampPlace();placing.rep=placing.rep<-1?.18:.16}
+  if(!mx&&!my)placing.rep=-2;
+}
+function drawFurn(id,X,Y){
+  const g=ctx;
+  switch(id){
+    case 'straw':px(g,X+1,Y+2,14,28,'#d8b65a');for(let i=0;i<8;i++)px(g,X+2+((i*5)%10),Y+4+i*3,4,1,'#b8963a');px(g,X+1,Y+17,14,12,'#8a6a4a');px(g,X+1,Y+17,14,1,'#a88a6a');px(g,X+1,Y+29,14,2,'#00000040');break;
+    case 'woolbed':case 'roombed':{const bl=id==='woolbed'?'#b8453a':'#4d6488';px(g,X,Y,16,31,'#5e3c1e');px(g,X+1,Y+1,14,28,'#7a4a28');px(g,X+2,Y+3,12,6,'#f0ead8');px(g,X+2,Y+8,12,1,'#d0c8b8');px(g,X+1,Y+12,14,17,bl);px(g,X+1,Y+12,14,2,'#ffffff40');px(g,X+1,Y+20,14,1,'#00000030');px(g,X,Y+29,16,2,'#3e2814');break}
+    case 'rug':px(g,X+1,Y+2,30,12,'#a8432f');px(g,X+3,Y+4,26,8,'#c85a3f');px(g,X+5,Y+6,22,4,'#d8b65a');for(let i=0;i<5;i++)px(g,X+7+i*4,Y+7,2,2,'#a8432f');for(let i=0;i<6;i++){px(g,X,Y+3+i*2,1,1,'#d8b65a');px(g,X+31,Y+3+i*2,1,1,'#d8b65a')}break;
+    case 'stool':px(g,X+3,Y+13,10,2,'#00000040');px(g,X+4,Y+8,1,6,'#5e3c1e');px(g,X+11,Y+8,1,6,'#5e3c1e');px(g,X+7,Y+9,2,5,'#5e3c1e');px(g,X+3,Y+5,10,4,'#9a6a3c');px(g,X+3,Y+5,10,1,'#b8864e');break;
+    case 'table':px(g,X+1,Y+13,14,2,'#00000040');px(g,X+2,Y+7,2,7,'#5e3c1e');px(g,X+12,Y+7,2,7,'#5e3c1e');px(g,X+1,Y+3,14,6,'#9a6a3c');px(g,X+1,Y+3,14,1,'#b8864e');px(g,X+1,Y+8,14,1,'#6e4626');px(g,X+9,Y,3,4,'#e8e0d0');px(g,X+12,Y+1,1,2,'#e8e0d0');break;
+    case 'candle':{const fl=Math.floor(now*8)%2;px(g,X+5,Y+13,6,2,'#3a3a40');px(g,X+7,Y+5,2,9,'#4a4a50');px(g,X+5,Y+4,6,2,'#4a4a50');px(g,X+6,Y,4,4,'#f0ead8');px(g,X+7,Y-3+fl,2,3,'#ffd45c');px(g,X+7,Y-1,1,1,'#ff8a3a');break}
+    case 'plant':px(g,X+4,Y+13,8,2,'#00000040');px(g,X+4,Y+9,8,5,'#b8653a');px(g,X+3,Y+8,10,2,'#c8754a');px(g,X+7,Y+1,2,8,'#3f8a3a');px(g,X+3,Y+3,4,2,'#57a54a');px(g,X+9,Y+2,4,2,'#57a54a');px(g,X+2,Y+5,4,2,'#3f8a3a');px(g,X+10,Y+5,4,2,'#3f8a3a');px(g,X+6,Y,4,2,'#79c25e');break;
+    case 'chest':px(g,X+2,Y+14,12,2,'#00000040');px(g,X+2,Y+5,12,10,'#8a5a2a');px(g,X+2,Y+3,12,4,'#a4723f');px(g,X+2,Y+7,12,1,'#4a4a50');px(g,X+4,Y+3,1,12,'#4a4a50');px(g,X+11,Y+3,1,12,'#4a4a50');px(g,X+7,Y+8,2,2,'#ffd45c');break;
+    case 'shelf':{px(g,X+1,Y-10,14,25,'#6e4626');px(g,X+2,Y-9,12,23,'#3e2814');const bc=['#b8453a','#3f5f9a','#5f7f3a','#d8b65a','#8a5a8a'];for(const sy of [-9,-2,5]){px(g,X+2,Y+sy+6,12,1,'#6e4626');for(let i=0;i<5;i++)px(g,X+3+i*2,Y+sy+1+(i%2),2,5-(i%2),bc[(i+sy+20)%5])}px(g,X+1,Y+15,14,1,'#00000040');break}
+    case 'painting':px(g,X+2,Y+3,12,10,'#c9a04a');px(g,X+3,Y+4,10,8,'#88b8d8');px(g,X+3,Y+8,10,2,'#57a54a');px(g,X+3,Y+10,10,2,'#2f6ba6');px(g,X+10,Y+5,2,2,'#ffd45c');break;
+    case 'banner':px(g,X+2,Y+2,12,1,'#5e3c1e');px(g,X+4,Y+3,8,10,'#3f5f9a');px(g,X+5,Y+13,6,1,'#3f5f9a');px(g,X+6,Y+14,4,1,'#3f5f9a');px(g,X+7,Y+5,2,5,'#ffd45c');px(g,X+5,Y+6,6,1,'#ffd45c');break;
+  }
+}
+function drawFixed(o,X,Y,dark){
+  const g=ctx,W=o.w*T;
+  switch(o.k){
+    case 'counter':px(g,X,Y+2,W,14,'#7a4a28');for(let i=8;i<W;i+=16)px(g,X+i,Y+6,1,10,'#5e3c1e');px(g,X,Y,W,5,'#a4723f');px(g,X,Y,W,1,'#c08a52');px(g,X+10,Y-3,3,4,'#e8e0d0');px(g,X+40,Y-3,3,4,'#e8e0d0');px(g,X+60,Y-2,6,3,'#c9a56b');break;
+    case 'desk':px(g,X,Y+3,W,13,'#6e4626');px(g,X,Y,W,5,'#8a5a32');px(g,X,Y,W,1,'#a4723f');px(g,X+6,Y-1,8,4,'#f0e6d0');px(g,X+W-14,Y-2,6,5,'#f0e6d0');px(g,X+W-10,Y-5,1,5,'#e8e0d0');break;
+    case 'npc':drawPerson(g,X+8,Y+12,o.dir,0,o.c);break;
+    case 'barrel':drawProp({k:'barrel'},X,Y,0);break;
+    case 'crate':drawCrate(g,X+1,Y+1,14);break;
+    case 'table':case 'stool':case 'shelf':case 'banner':drawFurn(o.k,X,Y);break;
+    case 'roombed':drawFurn('roombed',X,Y);break;
+    case 'fire':{px(g,X-1,Y-2,W+2,3,'#5e3c1e');px(g,X,Y+1,W,15,'#7a7670');px(g,X+6,Y+5,W-12,11,'#1a1210');const f=Math.floor(now*10)%3;px(g,X+9,Y+10-f,4,6+f,'#e5604d');px(g,X+14,Y+8+f,5,8-f,'#ffb03a');px(g,X+19,Y+11-f,3,5+f,'#e5604d');px(g,X+12,Y+12,8,4,'#ffd45c');break}
+    case 'window':{px(g,X+3,Y+2,10,10,'#5e3c1e');px(g,X+4,Y+3,8,8,dark>.2?'#1d2a4a':'#9cc8e8');px(g,X+7,Y+3,1,8,'#5e3c1e');px(g,X+4,Y+6,8,1,'#5e3c1e');px(g,X+2,Y+12,12,2,'#6e4626');break}
+    case 'stairs':px(g,X,Y-14,16,30,'#4a3020');for(let i=0;i<6;i++)px(g,X+1,Y-13+i*5,14,3,'#8a5a32');px(g,X+14,Y-14,2,30,'#3e2814');break;
+    case 'toolbox':px(g,X+2,Y+14,12,2,'#00000040');px(g,X+2,Y+7,12,8,'#8a5a2a');px(g,X+2,Y+7,12,1,'#a4723f');px(g,X+5,Y+4,6,1,'#4a4a50');px(g,X+5,Y+4,1,3,'#4a4a50');px(g,X+10,Y+4,1,3,'#4a4a50');px(g,X+3,Y+5,5,2,'#9a9aa0');px(g,X+9,Y+10,3,2,'#d8b65a');break;
+    case 'wardrobe':px(g,X+1,Y-12,14,27,'#7a4a28');px(g,X+1,Y-12,14,2,'#9a6a3c');px(g,X+8,Y-9,1,23,'#4a3020');px(g,X+6,Y,1,2,'#ffd45c');px(g,X+9,Y,1,2,'#ffd45c');px(g,X+1,Y+15,14,1,'#00000040');break;
+  }
+}
+function renderInterior(){
+  const s=scene,h=homeOf(s),dark=darkness();
+  const Z=2,vw=VW/Z,vh=VH/Z,cx=(len,v,p)=>len<=v?Math.round((len-v)/2):Math.round(clamp(p-v/2,0,len-v));
+  cam.x=cx(s.w*T,vw,player.x);cam.y=cx(s.h*T,vh,player.y-8);
+  const ox=cam.x,oy=cam.y;
+  ctx.fillStyle='#120c08';ctx.fillRect(0,0,VW,VH);
+  ctx.save();ctx.scale(Z,Z);
+  const fl=FLOORT[h?FLOORS[h.floor].id:s.floor],wc=h?WALLS[h.wall].c:s.wall;
+  for(let y=2;y<s.h-1;y++)for(let x=1;x<s.w-1;x++)ctx.drawImage(fl,x*T-ox,y*T-oy);
+  // door gap + mat
+  const dx=s.door*T-ox,dy=(s.h-1)*T-oy;ctx.drawImage(fl,dx,dy);px(ctx,dx+2,dy+2,12,9,'#8a3a2a');px(ctx,dx+3,dy+3,10,7,'#a84a32');
+  // back wall
+  const wx=T-ox,wy=-oy,ww=(s.w-2)*T;
+  px(ctx,wx,wy,ww,2*T,wc);px(ctx,wx,wy,ww,5,'#3a2616');px(ctx,wx,wy+2*T-10,ww,8,'#00000022');px(ctx,wx,wy+2*T-11,ww,1,'#00000040');px(ctx,wx,wy+2*T-3,ww,3,'#4a3020');
+  if(!h||s.home==='room')for(let x=T*3;x<ww;x+=T*4)px(ctx,wx+x,wy+5,2,2*T-8,'#5e3c1e');
+  px(ctx,wx,wy+2*T,ww,3,'#00000030');
+  // side + front walls
+  px(ctx,-ox,-oy,T,s.h*T,'#2a1d14');px(ctx,T-ox-2,-oy,2,s.h*T,'#4a3020');
+  px(ctx,(s.w-1)*T-ox,-oy,T,s.h*T,'#2a1d14');px(ctx,(s.w-1)*T-ox,-oy,2,s.h*T,'#4a3020');
+  for(let x=1;x<s.w-1;x++)if(x!==s.door){px(ctx,x*T-ox,dy,T,T,'#2a1d14');px(ctx,x*T-ox,dy,T,3,'#4a3020')}
+  // wall-mounted
+  for(const o of s.fixed)if(o.wall)drawFixed(o,o.x*T-ox,o.y*T-oy,dark);
+  const vis=it=>!(placing&&placing.it===it);
+  if(h)for(const it of h.items){const f=FURN[it.id];if((f.wall||f.flat)&&vis(it))drawFurn(it.id,it.x*T-ox,it.y*T-oy)}
+  // sorted
+  const objs=[];
+  for(const o of s.fixed)if(!o.wall)objs.push({y:(o.y+o.h)*T-(o.k==='npc'?4:1),d:()=>drawFixed(o,o.x*T-ox,o.y*T-oy,dark)});
+  if(h)for(const it of h.items){const f=FURN[it.id];if(!f.wall&&!f.flat&&vis(it))objs.push({y:(it.y+f.h)*T-1,d:()=>drawFurn(it.id,it.x*T-ox,it.y*T-oy)})}
+  objs.push({y:player.y,d:()=>drawPerson(ctx,player.x-ox,player.y-oy,player.dir,player.moving?1+Math.floor(player.anim*8)%2:0,state.look,player.carry)});
+  objs.sort((a,b)=>a.y-b.y);for(const o of objs)o.d();
+  // ghost
+  if(placing){const f=FURN[placing.id],ok=canPlace(placing.x,placing.y),X=placing.x*T-ox,Y=placing.y*T-oy;
+    ctx.globalAlpha=.75;drawFurn(placing.id,X,Y);ctx.globalAlpha=1;
+    ctx.strokeStyle=ok?'#8fd16a':'#e5604d';ctx.lineWidth=1;ctx.strokeRect(X+.5,Y+.5,f.w*T-1,f.h*T-1);
+    if(Math.floor(now*3)%2){ctx.fillStyle=ok?'#8fd16a22':'#e5604d33';ctx.fillRect(X,Y,f.w*T,f.h*T)}}
+  overlays(ox,oy);
+  ctx.restore();
+  // indoor night
+  const d=dark*.55;
+  if(d>0){
+    lg.globalCompositeOperation='source-over';lg.clearRect(0,0,VW,VH);lg.fillStyle=`rgba(12,16,48,${d})`;lg.fillRect(0,0,VW,VH);
+    lg.globalCompositeOperation='destination-out';
+    const light=(x,y,r)=>{x*=Z;y*=Z;r*=Z;const gr=lg.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=gr;lg.fillRect(x-r,y-r,r*2,r*2)};
+    for(const o of s.fixed)if(o.light)light(o.x*T+o.w*8-ox,o.y*T+10-oy,70);
+    if(h)for(const it of h.items)if(FURN[it.id].light)light(it.x*T+8-ox,it.y*T-oy,48);
+    light(player.x-ox,player.y-8-oy,30);
+    ctx.drawImage(lc,0,0);
+  }
+}
 
 // ===================== input =====================
 const keys={up:0,down:0,left:0,right:0,act:0};
@@ -434,6 +676,12 @@ addEventListener('keydown',e=>{
     else if(/^Digit[1-9]$/.test(e.code)){choose(+e.code.slice(5)-1)}
     return;
   }
+  if(placing){
+    if(KMAP[e.code]){keys[KMAP[e.code]]=1;e.preventDefault()}
+    else if(['KeyE','Space','Enter'].includes(e.code)){if(!e.repeat)placeConfirm();e.preventDefault()}
+    else if(e.code==='Escape'||e.code==='KeyQ'){placing=null;toast('Cancelled. It stays in storage.')}
+    return;
+  }
   if(KMAP[e.code]){keys[KMAP[e.code]]=1;e.preventDefault()}
   if(['KeyE','Space','Enter'].includes(e.code)){if(!e.repeat)act();e.preventDefault()}
   if(['KeyL','Tab','KeyK'].includes(e.code)){ledger();e.preventDefault()}
@@ -443,12 +691,13 @@ addEventListener('keyup',e=>{if(KMAP[e.code])keys[KMAP[e.code]]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 for(const b of document.querySelectorAll('#touch button')){
   const k=b.dataset.k;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='act'){dlg?choose(dlg.sel):act()}else if(k==='led'){if(!dlg)ledger()}else keys[k]=1});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='act'){dlg?choose(dlg.sel):act()}else if(k==='led'){if(placing){placing=null;toast('Cancelled. It stays in storage.')}else if(!dlg)ledger()}else keys[k]=1});
   for(const ev of ['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>{if(keys[k]!==undefined)keys[k]=0});
 }
 if(matchMedia('(pointer:coarse)').matches){$('touch').hidden=false;document.body.classList.add('touch')}
 function act(){
   if(paused||!started)return;
+  if(placing){placeConfirm();return}
   if(fishing){fishAct();return}
   if(player.busy)return;
   const t=findTarget();if(t)t.act();
@@ -466,6 +715,7 @@ function ledger(){
 
 // ===================== update =====================
 function blocked(x,y){
+  if(scene){for(const [a,b] of [[x-5,y-5],[x+5,y-5],[x-5,y],[x+5,y]])if(solidIn(Math.floor(a/T),Math.floor(b/T)))return true;return false}
   const pts=[[x-5,y-5],[x+5,y-5],[x-5,y],[x+5,y]];
   for(const [a,b] of pts){const tx=Math.floor(a/T),ty=Math.floor(b/T);if(!inMap(tx,ty)||solid[gi(tx,ty)])return true}
   return false;
@@ -483,7 +733,7 @@ function update(dt){
     if(w.wait>0){w.wait-=dt;w.moving=false;continue}
     const [tx,ty]=w.path[w.i],gx=tx*16+8,gy=ty*16+12,dx=gx-w.x,dy=gy-w.y,d=Math.hypot(dx,dy);
     if(d<1){w.i=(w.i+1)%w.path.length;w.wait=rand(1,4)}
-    else{const near=started&&Math.hypot(player.x-w.x,player.y-w.y)<14;if(!near){w.moving=true;w.x+=dx/d*28*dt;w.y+=dy/d*28*dt;w.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?3:2):(dy>0?0:1);w.t+=dt}}
+    else{const near=started&&!scene&&Math.hypot(player.x-w.x,player.y-w.y)<14;if(!near){w.moving=true;w.x+=dx/d*28*dt;w.y+=dy/d*28*dt;w.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?3:2):(dy>0?0:1);w.t+=dt}}
   }
   if(paused||!started)return;
 
@@ -491,9 +741,10 @@ function update(dt){
   state.time+=dt*2.5;
   const h=hour();
   if(Math.floor(h)!==prevHour){prevHour=Math.floor(h);if(prevHour===18)toast('Evening falls. Bram closes the docks.');if(prevHour===20)toast('Odo shuts the stable for the night.');if(prevHour===24)toast('It\'s midnight. Find a bed before 2 am.','#e5604d');if(prevHour===1)toast('You can barely keep your eyes open...','#e5604d');save()}
-  if(h>=26){sleep('straw',true);return}
+  if(h>=26){sleep('shack',true);return}
   if(h<20&&state.time-lastMuck>45){lastMuck=state.time;spawnMuck()}
 
+  if(placing){updatePlacing(dt);player.moving=false;return}
   // fishing
   if(fishing){
     fishing.t+=dt;
@@ -518,6 +769,7 @@ function update(dt){
     player.anim+=dt;player.moving=true;
   } else {player.moving=false;player.anim=0}
   player.x=clamp(player.x,6,MW*T-6);player.y=clamp(player.y,6,MH*T-1);
+  if(scene&&player.y>(scene.h-1)*T+8){exitScene()}
   state.x=player.x;state.y=player.y;state.dir=player.dir;
 }
 
@@ -582,6 +834,7 @@ function drawProp(p,sx,sy,dark){
   if(p.k==='board'){px(ctx,sx+2,sy+6,1,9,'#5e3c1e');px(ctx,sx+13,sy+6,1,9,'#5e3c1e');px(ctx,sx,sy-2,16,10,'#8a5a2a');px(ctx,sx+1,sy-1,14,8,'#c9a56b');px(ctx,sx+3,sy,4,5,'#f0e6d0');px(ctx,sx+9,sy+1,4,4,'#f0e6d0');px(ctx,sx+4,sy+1,2,1,'#b8453a')}
 }
 function render(){
+  if(started&&scene){renderInterior();return}
   const tx=started?player.x:200+Math.sin(titlePan*.12)*120, ty=started?player.y-8:180+Math.cos(titlePan*.09)*50;
   cam.x=Math.round(clamp(tx-VW/2,0,MW*T-VW));cam.y=Math.round(clamp(ty-VH/2,0,MH*T-VH));
   const ox=cam.x,oy=cam.y,dark=darkness();
@@ -622,7 +875,9 @@ function render(){
     for(const p of props)if(p.k==='lamp'){const x=p.x*T+8-ox,y=p.y*T-oy,g=ctx.createRadialGradient(x,y,0,x,y,30);g.addColorStop(0,`rgba(255,190,90,${.22*dark})`);g.addColorStop(1,'rgba(255,190,90,0)');ctx.fillStyle=g;ctx.fillRect(x-30,y-30,60,60)}
     ctx.globalCompositeOperation='source-over';
   } else if(state){const h=hour();if(h>16&&h<17.5){ctx.fillStyle=`rgba(255,140,60,${(h-16)/1.5*.08})`;ctx.fillRect(0,0,VW,VH)}}
-  // overlays above lighting
+  overlays(ox,oy);
+}
+function overlays(ox,oy){
   ctx.font='600 8px "Pixelify Sans",monospace';ctx.textAlign='center';
   for(const f of floaters){const a=1-f.t/1.4;ctx.fillStyle=`rgba(0,0,0,${a*.7})`;ctx.fillText(f.text,Math.round(f.x-ox)+1,Math.round(f.y-oy-f.t*14)+1);ctx.globalAlpha=a;ctx.fillStyle=f.col;ctx.fillText(f.text,Math.round(f.x-ox),Math.round(f.y-oy-f.t*14));ctx.globalAlpha=1}
   if(fishing&&fishing.state==='bite'){const X=Math.round(player.x-ox),Y=Math.round(player.y-oy)-30;px(ctx,X-3,Y-2,7,11,'#fff');px(ctx,X-2,Y-1,5,9,'#e5604d');px(ctx,X,Y,1,5,'#fff');px(ctx,X,Y+6,1,1,'#fff')}
@@ -638,12 +893,13 @@ function hud(){
   <div class="row"><span>Energy</span><span>${e}/${state.maxE}</span></div><div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>
   <div class="row" style="font-size:.85em;opacity:.85"><span>Str ${L('str')}</span><span>Fish ${L('fish')}</span><span>Husb ${L('husb')}</span><span>Rep ${state.rep}</span></div>`;
   if(h!==hudCache){$('hud').innerHTML=h;hudCache=h}
-  $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day}${state.room>0?` · Room ${state.room}n`:''}`;
+  $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day}${state.room>0?` · Room ${state.room}n`:''}${scene?`<br>${scene.name}${scene.home?` · Comfort ${comfort(scene.home)}`:''}`:''}`;
   const g=state.rank>=1?`<h3>Freeman reached</h3><div>Next rank, Guildsman, comes in a later build.</div>`:`<h3>Goal: become a Freeman</h3>`+checks().map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then visit the Reeve's Hall (8 am to 6 pm)</div>`;
   if($('goal').dataset.h!==g){$('goal').innerHTML=g;$('goal').dataset.h=g}
   const pr=$('prompt');
   let ptxt='';
-  if(fishing)ptxt=fishing.state==='bite'?'<kbd>E</kbd> Pull now!':'Waiting for a bite… (move to stop)';
+  if(placing)ptxt=`<kbd>E</kbd> Place ${FURN[placing.id].n.toLowerCase()} · <kbd>Esc</kbd> cancel${canPlace(placing.x,placing.y)?'':' · <span style="color:#e5604d">blocked</span>'}`;
+  else if(fishing)ptxt=fishing.state==='bite'?'<kbd>E</kbd> Pull now!':'Waiting for a bite… (move to stop)';
   else if(t&&!dlg)ptxt=`<kbd>E</kbd> ${t.label}`;
   pr.hidden=!ptxt;if(pr.innerHTML!==ptxt)pr.innerHTML=ptxt;
 }
@@ -656,13 +912,14 @@ $('bRoll').onclick=()=>{pendingLife=rollLife();showWho();sfx.ui()};
 $('bStart').onclick=()=>begin(pendingLife,null);
 $('bCont').onclick=()=>begin(existing.state,existing);
 function begin(s,saved){
-  state=s;player.x=s.x;player.y=s.y;player.dir=s.dir||0;
+  if(!s.homes)s.homes=defaultHomes();if(!s.store)s.store={};
+  state=s;scene=s.scene&&SCENES[s.scene]?SCENES[s.scene]:null;if(!scene)s.scene=null;player.x=s.x;player.y=s.y;player.dir=s.dir||0;
   if(saved&&saved.horses)saved.horses.forEach((g,i)=>{if(horses[i])horses[i].groomed=g});
   prevHour=Math.floor(hour());lastMuck=state.time;muck=[];for(let i=0;i<4;i++)spawnMuck();
   $('title').hidden=true;for(const id of ['hud','clock','goal'])$(id).hidden=false;
   started=true;paused=false;sfx.lvl();save();
   if(!state.seenHelp){state.seenHelp=true;const bg=BACKGROUNDS.find(b=>b.id===state.bg);
-    dialog(`Day 1: ${state.name}`,`${bg.story}\n\nYou own 3 coins, a straw bed in a lean-to, and nothing else. Work odd jobs to earn coins and build skills:\n\n• Haul crates at the docks (southeast) for Bram.\n• Fish off the pier and sell to Old Mae.\n• Muck out Odo's stable (northwest).\n\nEvery job costs energy. Eat at the inn and sleep before 2 am. Your goal panel shows how to rise from Peasant to Freeman.\n\nMove with WASD or arrows, use things with E or Space, open your book with L.`,[{label:"Let's work"}])}
+    dialog(`Day 1: ${state.name}`,`${bg.story}\n\nYou own 3 coins, a straw bed in a lean-to, and nothing else. Work odd jobs to earn coins and build skills:\n\n• Haul crates at the docks (southeast) for Bram.\n• Fish off the pier and sell to Old Mae.\n• Muck out Odo's stable (northwest).\n\nEvery job costs energy. Eat at the inn and sleep before 2 am. You can walk into buildings, and decorate your lean-to with the toolbox inside it. Your goal panel shows how to rise from Peasant to Freeman.\n\nMove with WASD or arrows, use things with E or Space, open your book with L.`,[{label:"Let's work"}])}
 }
 
 // ===================== loop =====================
@@ -673,7 +930,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
+window.__game={enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
 }
 </script>
 </body>
