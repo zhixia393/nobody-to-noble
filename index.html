@@ -298,7 +298,7 @@ const BACKGROUNDS = [
 const FIRST=['Wil','Ada','Rook','Bess','Tam','Hugh','Nell','Osric','Maud','Jory','Edda','Cob','Wren','Alys','Dunn','Piers'];
 const LAST=['of Nowhere','Mudfoot','the Younger','Ashby','Penny','Strawick','Lowe','Fenn','Rushlight','Crumb'];
 const SKILLS = {str:'Strength', fish:'Fishing', husb:'Husbandry', wood:'Woodcraft', cook:'Cooking', trade:'Trade', smith:'Smithing', combat:'Combat', lore:'Lore', farm:'Farming'};
-const XP = [0,10,25,45,70,100,140,190,250,320];
+const XP = [0,10,25,50,90,145,215,300,410,550];
 const lvl = xp => {let l=0;for(const t of XP)if(xp>=t)l++;return l};
 const RANKS = ['Peasant','Freeman','Guildsman','Burgher','Knight','Lord','Noble'];
 const FREEMAN = {fee:40, rep:25, skill:3};
@@ -1007,7 +1007,7 @@ function forgeStart(){
   dialog('The anvil','Pick what to forge. Press E when the marker is in the glowing zone. Three strikes. 6 energy.',opts);
 }
 function newZone(lv){const w=Math.max(.12,.24-lv*.012+L('smith')*.01),a=rand(.1,.9-w);return [a,a+w]}
-const COPY_PAY=()=>8+2*L('lore')+(gTier()>=2?6:0);
+const COPY_PAY=()=>Math.round(6+1.5*L('lore')+(gTier()>=2?4:0));
 function copyStart(){
   if(!inGuild('scholar')){dialog('Writing desk','Pim peers at you. "Copying is for guild scholars. The Scholars\' Guild meets at the Guild Hall."');return}
   if(!useEnergy(5))return;
@@ -1053,10 +1053,10 @@ function drawMini(){
 }
 // --- merchant
 const GOODS={grain:{n:'Grain',base:4},cloth:{n:'Cloth',base:10},spice:{n:'Spice',base:25},wine:{n:'Wine',base:40}};
-function rollPrices(){state.lastPrices=state.prices||null;state.prices={};for(const k in GOODS)state.prices[k]=Math.max(1,Math.round(GOODS[k].base*rand(.55,1.6)))}
+function rollPrices(){state.lastPrices=state.prices||null;state.prices={};for(const k in GOODS)state.prices[k]=Math.max(1,Math.round(GOODS[k].base*rand(.7,1.4)))}
 const sellRate=()=>Math.min(1.05,.85+.03*L('trade'))*(state.event==='market'?1.25:1)*(gTier()>=2?1.08:1)*(built('market')?1.05:1);
 const sellPrice=k=>Math.max(1,Math.floor(state.prices[k]*sellRate()));
-const capacity=()=>10+5*L('trade')+(built('market')?15:0);
+const capacity=()=>8+3*L('trade')+(built('market')?15:0);
 const held=()=>Object.values(state.goods).reduce((a,b)=>a+b,0);
 function tradeMenu(){
   if(!inGuild('merchant')){dialog('Fen the Trader','"I only deal wholesale with guild merchants. Join the Merchants\' Guild and we\'ll talk numbers."',[{label:'Back',fn:()=>talk('fen')}]);return}
@@ -1149,13 +1149,13 @@ function drawSlime(s,ox,oy){
 }
 // --- property
 const ESTATES={
-  cottage:{n:'Riverside Cottage',price:200,need:1,bed:.9,base:4},
-  townhouse:{n:'Market Townhouse',price:600,need:2,bed:1,base:8},
-  manor:{n:'Hollowmere Manor',price:2000,need:3,bed:1,base:14},
-  castle:{n:'Hollowmere Castle',price:5000,need:5,bed:1,base:22},
+  cottage:{n:'Riverside Cottage',price:300,need:1,bed:.9,base:4},
+  townhouse:{n:'Market Townhouse',price:1000,need:2,bed:1,base:8},
+  manor:{n:'Hollowmere Manor',price:3500,need:3,bed:1,base:14},
+  castle:{n:'Hollowmere Castle',price:9000,need:5,bed:1,base:22},
 };
 const owns=id=>state.owned.includes(id);
-const castlePrice=()=>state.castleTaken?8000:ESTATES.castle.price;
+const castlePrice=()=>state.castleTaken?12000:ESTATES.castle.price;
 function estateMenu(){
   const opts=['cottage','townhouse','manor'].map(id=>{const e=ESTATES[id];return {label:owns(id)?`${e.n} (yours)`:`Buy ${e.n}, ${e.price}c${state.rank<e.need?` (needs ${RANKS[e.need]})`:''}`,disabled:owns(id)||state.rank<e.need||state.coins<e.price,fn:()=>{state.coins-=e.price;state.owned.push(id);sfx.lvl();addRep(3);save();dialog('Deed signed',`Hollis seals the deed. ${e.n} is yours.\n\nIt is on the east side of the village. Sleep there for full energy and decorate it from the wardrobe inside.`,[{label:'Wonderful'}])}}});
   opts.push({label:'Back',fn:()=>talk('hollis')});
@@ -1164,8 +1164,8 @@ function estateMenu(){
 function castleMenu(){
   if(owns('castle')){dialog('Steward Aldric','"My lord. The castle is in order. Your throne awaits, and the bed is aired."');return}
   const p=castlePrice();
-  dialog('Steward Aldric',`The old steward bows. "Hollowmere Castle has waited thirty years for a lord worthy of it."${state.castleTaken?`\n\n"${state.castleTaken} claimed it first, but would sell to you... at a price."`:''}\n\nPrice: ${p}c. Only a Lord may buy it, and they must be loved by the people (3 friends at 8 hearts).`,[
-    {label:`Buy Hollowmere Castle (${p}c)`,disabled:state.rank<5||state.coins<p||friends8()<3,fn:()=>{state.coins-=p;state.owned.push('castle');save();promote(6,'Noble',`The bells of Hollowmere ring for the first time in thirty years. The crown names you ${state.name}, Noble of Hollowmere.\n\nFrom straw bed to castle. You did it.`,'Income of 100c a day. You can keep playing as long as you like.',()=>{})}},
+  dialog('Steward Aldric',`The old steward bows. "Hollowmere Castle has waited thirty years for a lord worthy of it."${state.castleTaken?`\n\n"${state.castleTaken} claimed it first, but would sell to you... at a price."`:''}\n\nPrice: ${p}c. Only a Lord may buy it, and they must be loved by the people (5 friends at 8 hearts) and well known (350 reputation).`,[
+    {label:`Buy Hollowmere Castle (${p}c)`,disabled:state.rank<5||state.coins<p||friends8()<5||state.rep<350,fn:()=>{state.coins-=p;state.owned.push('castle');save();promote(6,'Noble',`The bells of Hollowmere ring for the first time in thirty years. The crown names you ${state.name}, Noble of Hollowmere.\n\nFrom straw bed to castle. You did it.`,'Income of 100c a day. You can keep playing as long as you like.',()=>{})}},
     {label:'Leave'}]);
 }
 const friends8=()=>Object.keys(PEOPLE).filter(id=>hearts(id)>=8).length;
@@ -1174,10 +1174,10 @@ function rankReq(){
   const r=state.rank,best=Math.max(...Object.keys(SKILLS).map(L));
   if(r===0)return {to:'Freeman',fee:40,where:"the Reeve's Hall (8 am to 6 pm)",c:checks()};
   if(r===1)return {to:'Guildsman',where:'the Guild Hall: join any guild (60c dues)',c:[{t:'Join a guild at the Guild Hall (east district)',ok:!!state.guild},{t:`Save ${GUILD_DUES}c for dues (now ${state.coins})`,ok:state.coins>=GUILD_DUES}],guild:1};
-  if(r===2)return {to:'Burgher',fee:150,where:"the Reeve's Hall",c:[{t:'Own a house (buy one from the Reeve)',ok:state.owned.some(o=>o!=='castle')},{t:`Journeyman in your guild (${state.guild?SKILLS[GUILDS[state.guild].skill]+' '+L(GUILDS[state.guild].skill):'no guild'} of 4)`,ok:gTier()>=1},{t:`Reputation 60 (now ${state.rep})`,ok:state.rep>=60},{t:`Pay 150c (now ${state.coins})`,ok:state.coins>=150}]};
-  if(r===3)return {to:'Knight',fee:300,where:"the Reeve's Hall",c:[{t:'Defeat the Slime King (mine floor 10)',ok:!!state.slainKing},{t:`Reputation 100 (now ${state.rep})`,ok:state.rep>=100},{t:`4 hearts with Reeve Hollis (now ${hearts('hollis')})`,ok:hearts('hollis')>=4},{t:`Pay 300c (now ${state.coins})`,ok:state.coins>=300}]};
-  if(r===4)return {to:'Lord',fee:500,where:"the Reeve's Hall",c:[{t:'Own Hollowmere Manor',ok:owns('manor')},{t:`Reputation 150 (now ${state.rep})`,ok:state.rep>=150},{t:`Any skill at level 7 (best ${best})`,ok:best>=7},{t:`Pay 500c (now ${state.coins})`,ok:state.coins>=500}]};
-  if(r===5)return {to:'Noble',where:'Hollowmere Castle, at the end of the east road',c:[{t:`Buy the castle from Steward Aldric (${castlePrice()}c, now ${state.coins})`,ok:state.coins>=castlePrice()},{t:`3 friends at 8 hearts (now ${friends8()})`,ok:friends8()>=3}],castle:1};
+  if(r===2)return {to:'Burgher',fee:250,where:"the Reeve's Hall",c:[{t:'Own a house (buy one from the Reeve)',ok:state.owned.some(o=>o!=='castle')},{t:`Journeyman in your guild (${state.guild?SKILLS[GUILDS[state.guild].skill]+' '+L(GUILDS[state.guild].skill):'no guild'} of 4)`,ok:gTier()>=1},{t:`Reputation 60 (now ${state.rep})`,ok:state.rep>=60},{t:`Pay 250c (now ${state.coins})`,ok:state.coins>=250}]};
+  if(r===3)return {to:'Knight',fee:600,where:"the Reeve's Hall",c:[{t:'Defeat the Slime King (mine floor 10)',ok:!!state.slainKing},{t:`Reputation 150 (now ${state.rep})`,ok:state.rep>=150},{t:`5 hearts with Reeve Hollis (now ${hearts('hollis')})`,ok:hearts('hollis')>=5},{t:`Pay 600c (now ${state.coins})`,ok:state.coins>=600}]};
+  if(r===4)return {to:'Lord',fee:1200,where:"the Reeve's Hall",c:[{t:'Own Hollowmere Manor',ok:owns('manor')},{t:`Reputation 250 (now ${state.rep})`,ok:state.rep>=250},{t:`Any skill at level 7 (best ${best})`,ok:best>=7},{t:`Pay 1200c (now ${state.coins})`,ok:state.coins>=1200}]};
+  if(r===5)return {to:'Noble',where:'Hollowmere Castle, at the end of the east road',c:[{t:`Buy the castle from Steward Aldric (${castlePrice()}c, now ${state.coins})`,ok:state.coins>=castlePrice()},{t:`5 friends at 8 hearts (now ${friends8()})`,ok:friends8()>=5},{t:`Reputation 350 (now ${state.rep})`,ok:state.rep>=350}],castle:1};
   return null;
 }
 const RANK_PERK={1:'+10 max energy, and you may hold two jobs.',2:'+10 max energy.',3:'+10 max energy, and you may enter the old mine.',4:'+10 max energy and +2 damage with your sword.',5:'An income of 30c a day from your lands.',6:'An income of 100c a day.'};
@@ -1202,7 +1202,7 @@ function promote(nr,name,text,perk,fn){
 }
 // --- rivals
 function updateRivals(){
-  for(const r of state.rivals){r.p+=rand(.4,1.2);const th=[0,5,12,22,34,50,70];let nr=0;th.forEach((t,i)=>{if(r.p>=t)nr=i});
+  for(const r of state.rivals){r.p+=rand(.3,1);const th=[0,5,12,22,34,50,70];let nr=0;th.forEach((t,i)=>{if(r.p>=t)nr=i});
     if(nr>r.rank){r.rank=nr;toast(`${r.n} has become a ${RANKS[nr]}!`,'#c8a0ff');if(nr===6&&!owns('castle')&&!state.castleTaken){state.castleTaken=r.n;toast(`${r.n} bought Hollowmere Castle! It will cost you more now.`,'#e5604d')}}}
 }
 // --- random events
@@ -1320,7 +1320,7 @@ function treeSprite(v){
 // ===================== Act 3: quests, deep mine, fish, crafting, marriage, works, festivals =====================
 Object.assign(ITEMS,{copper:{n:'Copper ore'},iron:{n:'Iron ore'},gold:{n:'Gold ore'},gem:{n:'Cave gem'},ring:{n:'Gold ring'}});
 PEOPLE.brannoc.love.push('iron');PEOPLE.ysolde.love.push('gem');PEOPLE.tilda.love.push('gem');PEOPLE.fen.like.push('gem');PEOPLE.pim.like.push('gem');PEOPLE.edric.like.push('gem');PEOPLE.odo.like.push('copper');
-const ORE={copper:{n:'Copper ore',sell:5,c:'#d0804a'},iron:{n:'Iron ore',sell:12,c:'#a8a8b8'},gold:{n:'Gold ore',sell:30,c:'#ffd45c'},gem:{n:'Cave gem',sell:60,c:'#6ae0e0'}};
+const ORE={copper:{n:'Copper ore',sell:5,c:'#d0804a'},iron:{n:'Iron ore',sell:12,c:'#a8a8b8'},gold:{n:'Gold ore',sell:20,c:'#ffd45c'},gem:{n:'Cave gem',sell:45,c:'#6ae0e0'}};
 const ri=(a,b)=>Math.floor(rand(a,b+1));
 const night=()=>hour()>=20||hour()<6;
 const has=m=>Object.entries(m).every(([k,n])=>(state.inv[k]||0)>=n);
@@ -1388,7 +1388,9 @@ function spawnSlimes(){
   if(king)slimes.push({x:s.door*T+8,y:3*T+10,hp:30,t:0,vx:0,vy:0,c:'#8a4ad0',king:1,dmg:10});
   if(wyrm)slimes.push({x:s.door*T+8,y:3*T+12,hp:90,t:0,vx:0,vy:0,c:'#5a1a3a',king:1,wyrm:1,dmg:18});
   for(const sl of slimes)sl.max=sl.hp;
-  for(let i=0;i<3+ri(0,2)+Math.floor(f/5);i++){const [x,y]=caveSpot(taken);ores.push({x,y,type:oreType(f)})}
+  if(!state.oreDay)state.oreDay={};const fresh=state.oreDay[f]!==state.day;state.oreDay[f]=state.day;
+  if(!fresh)setTimeout(()=>toast('You already mined this floor today. New ore is exposed overnight.'),400);
+  if(fresh)for(let i=0;i<3+ri(0,2)+Math.floor(f/5);i++){const [x,y]=caveSpot(taken);ores.push({x,y,type:oreType(f)})}
   if(f===15&&!state.pages.includes('mine')){const [x,y]=caveSpot(taken);chest={x,y}}
   if(king)setTimeout(()=>toast('The Slime King guards this floor!','#c8a0ff'),300);
   if(wyrm)setTimeout(()=>toast('The ground shakes. The Deep Wyrm is here!','#e5604d'),300);
@@ -1450,13 +1452,13 @@ function oreSellMenu(){
 
 // --- village works
 const PROJECTS={
-  lamps:{n:'Lamplit streets',c:250,m:{copper:6},d:'+10 reputation, and the village loves you for it.'},
-  school:{n:'Village school',c:400,m:{copper:10},d:'All skills learn faster.'},
-  market:{n:'Market expansion',c:500,m:{iron:8},d:'Carry 15 more goods, and Fen pays 5% more.'},
-  chapel:{n:'Heron Chapel',c:600,m:{gem:2},d:'+10 energy every morning.'},
-  harbor:{n:'Deepwater harbor',c:900,m:{iron:10,copper:10},d:'Crate hauling pays 50% more.'},
-  walls:{n:'Town walls',c:1000,m:{iron:15},d:'No more pickpockets. +20 reputation.'},
-  statue:{n:'A statue in your honour',c:1500,m:{gold:6},d:'+1 reputation every day. Your likeness stands by the well.'},
+  lamps:{n:'Lamplit streets',c:400,m:{copper:8},d:'+10 reputation, and the village loves you for it.'},
+  school:{n:'Village school',c:600,m:{copper:12},d:'All skills learn faster.'},
+  market:{n:'Market expansion',c:800,m:{iron:10},d:'Carry 15 more goods, and Fen pays 5% more.'},
+  chapel:{n:'Heron Chapel',c:900,m:{gem:3},d:'+10 energy every morning.'},
+  harbor:{n:'Deepwater harbor',c:1400,m:{iron:12,copper:12},d:'Crate hauling pays 50% more.'},
+  walls:{n:'Town walls',c:1600,m:{iron:18},d:'No more pickpockets. +20 reputation.'},
+  statue:{n:'A statue in your honour',c:2500,m:{gold:8},d:'+1 reputation every day. Your likeness stands by the well.'},
 };
 const built=k=>!!(state&&state.built&&state.built[k]);
 const nBuilt=()=>Object.keys(state.built||{}).length;
@@ -1539,7 +1541,7 @@ const QUESTS=[
   Q({id:'m11',main:1,t:'Builder of Hollowmere',d:'Fund 3 village works through Reeve Hollis (Burgher or higher).',need:()=>nBuilt()>=3,p:()=>cnt(nBuilt(),3),rew:{rep:20}}),
   Q({id:'m12',main:1,t:'From nobody to Noble',d:'Buy Hollowmere Castle and become a Noble.',need:()=>state.rank>=6,rew:{c:500}}),
   Q({id:'m13',main:1,t:'The Wyrm below',d:'Something vast stirs on floor 20 of the mine. Defeat the Deep Wyrm.',need:()=>!!state.slainWyrm,p:()=>`deepest floor ${state.mineDeep||1}`,rew:{rep:30}}),
-  Q({id:'m14',main:1,t:'Legend of Hollowmere',d:'Reach 500 reputation, fund every village work, and marry.',need:()=>state.rep>=500&&nBuilt()>=Object.keys(PROJECTS).length&&state.everMarried,p:()=>`rep ${state.rep}/500, works ${nBuilt()}/${Object.keys(PROJECTS).length}, ${state.everMarried?'married':'not married'}`,rew:{c:1000},finale:1}),
+  Q({id:'m14',main:1,t:'Legend of Hollowmere',d:'Reach 600 reputation, fund every village work, and marry.',need:()=>state.rep>=600&&nBuilt()>=Object.keys(PROJECTS).length&&state.everMarried,p:()=>`rep ${state.rep}/600, works ${nBuilt()}/${Object.keys(PROJECTS).length}, ${state.everMarried?'married':'not married'}`,rew:{c:1000},finale:1}),
   Q({id:'s_bram',who:'bram',t:'A strong back',d:'Haul 40 crates for Bram.',req:()=>state.stats.crates>0,need:()=>state.stats.crates>=40,p:()=>cnt(state.stats.crates,40),rew:{c:40,item:['ale',2],h:5}}),
   Q({id:'s_odo',who:'odo',t:'Every horse gleaming',d:'Groom 30 horses for Odo.',req:()=>state.stats.groom>0,need:()=>state.stats.groom>=30,p:()=>cnt(state.stats.groom,30),rew:{c:40,item:['horseshoe',2],h:5}}),
   Q({id:'s_odo2',who:'odo',t:'Shoes for every hoof',d:'Bring Odo 6 copper ore for new horseshoes.',req:()=>(state.mineDeep||0)>=1,take:{copper:6},rew:{c:45,h:8}}),
