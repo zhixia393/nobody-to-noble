@@ -49,3 +49,14 @@ Before a Steam release, the Pixelify Sans font (Open Font License) should be bun
 - **Aging and inheritance:** one year per week of play. From age 55 your character may die and an heir takes over, and you can retire from 40.
 - **Rivals:** Edric Vane and Maude Thorne climb the ranks too. If one reaches Lord first, the castle costs more.
 - **Random events:** grain barge, market day, festival, sick horse, thief, lost purse, storm.
+
+## Act 3: a longer life
+- **Quest journal (J):** the 14-chapter "Hollowmere Chronicle" story plus 20 side quests from villagers, with progress tracking. The story ends with the Legend of Hollowmere finale.
+- **The deep mine:** 20 floors with tougher slimes, copper, iron, gold and gem ore, a ladder down when a floor is clear, and a mine cart to floors 5, 10, 15 and 20. The Slime King lives on floor 10 and the Deep Wyrm on floor 20.
+- **The lost charter:** three hidden pages (mine floor 15, the legendary Hollowmere Pike, and the Library archives).
+- **12 kinds of fish** that change with season, weather and time of day, plus your own rod from Mae.
+- **Crafting at Brannoc's:** swords, a miner's lantern, a fishing reel, gold rings and horseshoes made from ore.
+- **Marriage and children:** propose with a gold ring at 8 hearts. Your spouse helps every morning, and your eldest child becomes your heir.
+- **Village works:** fund 7 projects (lamps, school, market, chapel, harbor, walls, a statue of you), each with a lasting bonus.
+- **Seasonal festivals:** Flower Dance, Fishing Derby, Harvest Fair and Midwinter Feast, plus new random events.
+- **30 achievements**, ready to map to Steam achievements later.
