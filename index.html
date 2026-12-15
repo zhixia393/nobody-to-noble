@@ -98,7 +98,6 @@ body.touch #menuBtn{bottom:auto;top:.6em;right:auto;left:50%;transform:translate
         <button id="bRoll">Roll a new life</button>
         <button id="bCont" hidden>Continue saved life</button>
         <button id="bSet">Settings</button>
-        <button id="bCred">Credits</button>
       </div>
       <div class="ver">Version 0.5 · early access build · music, controller and keyboard supported</div>
     </div>
@@ -2030,7 +2029,6 @@ $('bRoll').onclick=()=>{pendingLife=rollLife();showWho();sfx.ui()};
 $('bStart').onclick=()=>begin(pendingLife,null);
 $('bCont').onclick=()=>begin(existing.state,existing);
 $('bSet').onclick=()=>settingsMenu(()=>{});
-$('bCred').onclick=()=>credits(()=>{});
 if(DEMO){$('title').querySelector('.sub').textContent='Free demo: play your first two weeks. Your save carries over to the full game.';$('title').querySelector('.ver').textContent='Demo · version 0.5'}
 $('menuBtn').onclick=()=>{if(dlg)closeDlg();else pauseMenu()};
 addEventListener('keydown',e=>{if(started||dlg||e.isTrusted)return;const bs=[...document.querySelectorAll('#title button')].filter(b=>!b.hidden);let i=bs.indexOf(document.activeElement);
@@ -2139,15 +2137,11 @@ function pauseMenu(){
     {label:'Your book',fn:ledger},
     {label:'Settings',fn:()=>settingsMenu(pauseMenu)},
     {label:'How to play',fn:()=>controlsHelp(pauseMenu)},
-    {label:'Credits',fn:()=>credits(pauseMenu)},
     {label:'Save and return to the title screen',fn:()=>{save();location.reload()}},
   ]);
 }
 
-// --- credits & demo
-function credits(back){
-  dialog('Credits',`Nobody to Noble\n\nCreated by ryan\nDesign, code, pixel art and music made with Claude (Anthropic)\n\nFonts: Pixelify Sans by Stefie Justprince, and Atkinson Hyperlegible by the Braille Institute of America. Both are used under the SIL Open Font License 1.1.\n\nPlaytesters: you could be here!\n\nThank you for playing.`,[{label:'Back',fn:back}]);
-}
+// --- demo
 function demoCheck(){
   if(!DEMO||!started||dlg||state.day<=DEMO_DAYS)return;
   save();dialog('Thanks for playing the demo!',`You've reached the end of the free demo: your first ${DEMO_DAYS} days in Hollowmere.\n\n${state.name} is a ${RANKS[state.rank]} with ${state.coins} coins. In the full game you can keep climbing through the guilds, the deep mine, marriage and the castle, all the way to Noble.\n\nYour save is kept, and it carries over to the full game.\n\nPlease wishlist Nobody to Noble on Steam!`,[{label:'Back to the title screen',fn:()=>location.reload()}]);

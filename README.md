@@ -78,6 +78,5 @@ Before a Steam release, the Pixelify Sans font (Open Font License) should be bun
 
 ## Demo and store assets (v0.5)
 - **Demo:** open `index.html?demo` to play the free demo (the first 14 in-game days, ending with a wishlist message). The save carries over to the full game. For a demo desktop build, set `window.NOBODY_DEMO = true` before the game script.
-- **Credits:** on the title screen and in the pause menu.
 - **Store images:** `store/` holds every Steam capsule and library image at the required sizes, plus six 1920x1080 screenshots. They are made from the game's own art with `store/compose.html` (pass `?w=..&h=..&bg=src/...`), so they are a solid placeholder until a pixel artist paints final capsule art.
 - **Desktop app:** tested with Electron 33 on Linux. The game launches, the Steam bridge loads, and saves persist after closing and reopening.
