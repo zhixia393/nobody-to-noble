@@ -98,6 +98,7 @@ body.touch #menuBtn{bottom:auto;top:.6em;right:auto;left:50%;transform:translate
         <button id="bRoll">Roll a new life</button>
         <button id="bCont" hidden>Continue saved life</button>
         <button id="bSet">Settings</button>
+        <button id="bCred">Credits</button>
       </div>
       <div class="ver">Version 0.5 · early access build · music, controller and keyboard supported</div>
     </div>
@@ -111,6 +112,7 @@ ctx.imageSmoothingEnabled = false;
 const VW = 384, VH = 216, T = 16, MW = 64, MH = 30;
 const $ = id => document.getElementById(id);
 const SAVE_KEY = 'nobody-to-noble-save-v1';
+const DEMO=/[?&]demo\b/.test(location.search)||!!window.NOBODY_DEMO,DEMO_DAYS=14;
 
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const R = rng(20261214);
@@ -2028,6 +2030,8 @@ $('bRoll').onclick=()=>{pendingLife=rollLife();showWho();sfx.ui()};
 $('bStart').onclick=()=>begin(pendingLife,null);
 $('bCont').onclick=()=>begin(existing.state,existing);
 $('bSet').onclick=()=>settingsMenu(()=>{});
+$('bCred').onclick=()=>credits(()=>{});
+if(DEMO){$('title').querySelector('.sub').textContent='Free demo: play your first two weeks. Your save carries over to the full game.';$('title').querySelector('.ver').textContent='Demo · version 0.5'}
 $('menuBtn').onclick=()=>{if(dlg)closeDlg();else pauseMenu()};
 addEventListener('keydown',e=>{if(started||dlg||e.isTrusted)return;const bs=[...document.querySelectorAll('#title button')].filter(b=>!b.hidden);let i=bs.indexOf(document.activeElement);
   if(e.code==='Enter'){(i>=0?bs[i]:($('bCont').hidden?$('bStart'):$('bCont'))).click()}else if(e.code==='ArrowRight'||e.code==='ArrowDown'){bs[(i+1)%bs.length].focus()}else if(e.code==='ArrowLeft'||e.code==='ArrowUp'){bs[(i-1+bs.length)%bs.length].focus()}});
@@ -2135,10 +2139,20 @@ function pauseMenu(){
     {label:'Your book',fn:ledger},
     {label:'Settings',fn:()=>settingsMenu(pauseMenu)},
     {label:'How to play',fn:()=>controlsHelp(pauseMenu)},
+    {label:'Credits',fn:()=>credits(pauseMenu)},
     {label:'Save and return to the title screen',fn:()=>{save();location.reload()}},
   ]);
 }
 
+// --- credits & demo
+function credits(back){
+  dialog('Credits',`Nobody to Noble\n\nCreated by ryan\nDesign, code, pixel art and music made with Claude (Anthropic)\n\nFonts: Pixelify Sans by Stefie Justprince, and Atkinson Hyperlegible by the Braille Institute of America. Both are used under the SIL Open Font License 1.1.\n\nPlaytesters: you could be here!\n\nThank you for playing.`,[{label:'Back',fn:back}]);
+}
+function demoCheck(){
+  if(!DEMO||!started||dlg||state.day<=DEMO_DAYS)return;
+  save();dialog('Thanks for playing the demo!',`You've reached the end of the free demo: your first ${DEMO_DAYS} days in Hollowmere.\n\n${state.name} is a ${RANKS[state.rank]} with ${state.coins} coins. In the full game you can keep climbing through the guilds, the deep mine, marriage and the castle, all the way to Noble.\n\nYour save is kept, and it carries over to the full game.\n\nPlease wishlist Nobody to Noble on Steam!`,[{label:'Back to the title screen',fn:()=>location.reload()}]);
+}
+setInterval(demoCheck,1000);
 // --- controller support (synthesizes the same key presses the keyboard sends)
 const PAD_BTN={0:'Enter',1:'Escape',2:'KeyL',3:'KeyJ',9:'KeyP',8:'KeyL',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'};
 const padState={},padRep={};let usingPad=false;
@@ -2171,7 +2185,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={settings,get music(){return music},pauseMenu,settingsMenu,_fish:()=>{fishing={state:'bite'};fishAct()},get ores(){return ores},get ladder(){return ladder},get chest(){return chest},journal,completeQuest,QUESTS,projMenu,craftMenu,give,descend,mineOre,strike,dailyTick,act3Tick,get slimes(){return slimes},get mini(){return mini},miniAct,miniArrow,talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
+window.__game={_shot:()=>cv.toDataURL(),_sprite:(look,dir,sc)=>{const c=document.createElement('canvas');c.width=24;c.height=32;const g=c.getContext('2d');drawPerson(g,12,27,dir||0,0,look);return c.toDataURL()},settings,get music(){return music},pauseMenu,settingsMenu,_fish:()=>{fishing={state:'bite'};fishAct()},get ores(){return ores},get ladder(){return ladder},get chest(){return chest},journal,completeQuest,QUESTS,projMenu,craftMenu,give,descend,mineOre,strike,dailyTick,act3Tick,get slimes(){return slimes},get mini(){return mini},miniAct,miniArrow,talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
 }
 </script>
 </body>

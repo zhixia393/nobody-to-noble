@@ -75,3 +75,9 @@ Before a Steam release, the Pixelify Sans font (Open Font License) should be bun
 4. Once Steam gives you an app id, set `STEAM_APP_ID` and create achievements in Steamworks with these API names (uppercase):
    WAGE, FREEMAN, GUILD, HOUSE, KNIGHT, NOBLE, RICH, FRIEND, POPULAR, MARRIED, PARENT, HEIR, ANGLER, ALLFISH, PIKE, DEEP10, DEEP20, KING, WYRM, SLIMES, ORE, BLADE, MASTER, BUILDER, ALLBUILT, CHARTER, HELPER, CASTLE, OLD, LEGEND.
    The game unlocks them automatically through `desktop/preload.js`.
+
+## Demo and store assets (v0.5)
+- **Demo:** open `index.html?demo` to play the free demo (the first 14 in-game days, ending with a wishlist message). The save carries over to the full game. For a demo desktop build, set `window.NOBODY_DEMO = true` before the game script.
+- **Credits:** on the title screen and in the pause menu.
+- **Store images:** `store/` holds every Steam capsule and library image at the required sizes, plus six 1920x1080 screenshots. They are made from the game's own art with `store/compose.html` (pass `?w=..&h=..&bg=src/...`), so they are a solid placeholder until a pixel artist paints final capsule art.
+- **Desktop app:** tested with Electron 33 on Linux. The game launches, the Steam bridge loads, and saves persist after closing and reopening.
