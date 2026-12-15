@@ -1,0 +1,26 @@
+{
+  "name": "nobody-to-noble",
+  "productName": "Nobody to Noble",
+  "version": "0.5.0",
+  "description": "A pixel-art rags-to-riches life sim.",
+  "main": "desktop/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --mac --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "^0.4.0"
+  },
+  "build": {
+    "appId": "com.nobodytonoble.game",
+    "files": ["index.html", "desktop/**", "package.json"],
+    "win": {"target": "dir"},
+    "mac": {"target": "dir"},
+    "linux": {"target": "dir"}
+  }
+}

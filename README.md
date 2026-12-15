@@ -60,3 +60,18 @@ Before a Steam release, the Pixelify Sans font (Open Font License) should be bun
 - **Village works:** fund 7 projects (lamps, school, market, chapel, harbor, walls, a statue of you), each with a lasting bonus.
 - **Seasonal festivals:** Flower Dance, Fishing Derby, Harvest Fair and Midwinter Feast, plus new random events.
 - **30 achievements**, ready to map to Steam achievements later.
+
+## Release polish (v0.5)
+- **Music:** original procedural chiptune with separate tunes for the title screen, day, night, indoors, the mine, festivals and noble halls.
+- **Pause menu (Esc or P, or the Menu button):** resume, journal, book, settings, how to play, save and quit to title.
+- **Settings:** music volume, sound effects volume, large text, fullscreen. Saved per device.
+- **Controller support:** any standard gamepad (Xbox, PlayStation, Steam Deck). A = use, B = back, X = book, Y = journal, Start = menu.
+- **Offline fonts:** Pixelify Sans and Atkinson Hyperlegible are embedded in index.html (both SIL Open Font License 1.1), so the game needs no internet.
+
+## Desktop build for Steam
+1. Install Node.js, then run `npm install` in this folder.
+2. `npm start` opens the game as a desktop app (F11 toggles fullscreen).
+3. `npm run dist` builds Windows, Mac and Linux folders with electron-builder.
+4. Once Steam gives you an app id, set `STEAM_APP_ID` and create achievements in Steamworks with these API names (uppercase):
+   WAGE, FREEMAN, GUILD, HOUSE, KNIGHT, NOBLE, RICH, FRIEND, POPULAR, MARRIED, PARENT, HEIR, ANGLER, ALLFISH, PIKE, DEEP10, DEEP20, KING, WYRM, SLIMES, ORE, BLADE, MASTER, BUILDER, ALLBUILT, CHARTER, HELPER, CASTLE, OLD, LEGEND.
+   The game unlocks them automatically through `desktop/preload.js`.
