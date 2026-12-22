@@ -30,6 +30,17 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 #clock b{font-size:1.4em;display:block;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 #goal{position:absolute;left:.6em;bottom:.6em;max-width:18em;pointer-events:none;font-size:.8em}
 #goal h3{margin:0 0 .2em;font-size:1.05em;color:var(--gold)}#goal div.ok{color:#a8e88a}#goal div.ok::before{content:"✔ "}#goal div.no::before{content:"○ "}
+.fold{pointer-events:auto;cursor:pointer;float:right;margin:-.15em -.2em 0 .5em;width:1.5em;height:1.5em;line-height:1.3em;text-align:center;border:.1em solid var(--edge);border-radius:.25em;background:#0006;color:var(--gold);font:700 .9em/1.3em system-ui,sans-serif;padding:0}
+.fold:hover{background:#fff2}
+#hud.folded .full,#goal.folded .full{display:none}#hud.folded{min-width:0}#goal.folded h3{white-space:nowrap;margin:0;display:inline-block}
+#mini{position:absolute;right:.6em;top:6em;width:12.8em;height:6em;image-rendering:pixelated;border:.15em solid var(--edge);border-radius:.3em;box-shadow:0 .2em .5em #0008;cursor:pointer;background:#1a120c}
+#mini:hover{outline:.15em solid #fff6}
+#miniTag{position:absolute;right:.6em;font-size:.7em;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000}
+#bigmap{position:absolute;inset:0;background:#0b0806e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;z-index:40}
+#bigmap canvas{width:min(94vw,calc(84vh * 64 / 30));aspect-ratio:64/30;image-rendering:pixelated;border:.2em solid var(--edge);border-radius:.4em;box-shadow:0 .4em 1.5em #000}
+#bigmap .hint{font-size:.9em;opacity:.9}
+#bigmap h2{margin:0;color:var(--gold);font-family:"Pixelify Sans",ui-monospace,monospace}
+body.touch #mini{display:none}
 #prompt{position:absolute;left:50%;bottom:.8em;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
 #prompt kbd{background:var(--edge);color:#2a1d14;border-radius:.2em;padding:0 .3em;font-family:inherit;font-weight:700}
 #toasts{position:absolute;left:50%;top:.6em;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.3em;pointer-events:none}
@@ -71,6 +82,8 @@ body.touch #menuBtn{bottom:auto;top:.6em;right:auto;left:50%;transform:translate
   <div id="hud" class="box" hidden></div>
   <div id="clock" class="box" hidden></div>
   <div id="goal" class="box" hidden></div>
+  <canvas id="mini" width="256" height="120" hidden title="Map (M)"></canvas><div id="miniTag" hidden>M: big map</div>
+  <div id="bigmap" hidden><h2>Map of Hollowmere</h2><canvas id="bigcv" width="1024" height="480"></canvas><div class="hint">Click anywhere, or press M or Esc, to close</div></div>
   <div id="prompt" class="box" hidden></div>
   <div id="toasts"></div>
   <div id="banner"></div>
@@ -1746,6 +1759,8 @@ addEventListener('keydown',e=>{
   if(['KeyE','Space','Enter'].includes(e.code)){if(!e.repeat)act();e.preventDefault()}
   if(started&&['KeyL','Tab','KeyK'].includes(e.code)){ledger();e.preventDefault()}
   if(e.code==='KeyJ'){journal();e.preventDefault()}
+  if(started&&e.code==='KeyM'){openMap();e.preventDefault()}
+  if(started&&e.code==='KeyH'){const f=!(settings.foldHud&&settings.foldGoal);settings.foldHud=settings.foldGoal=f;saveSettings();e.preventDefault()}
   if(e.code==='Escape'||e.code==='KeyP'){if(fishing&&e.code==='Escape')fishing=null;else pauseMenu();e.preventDefault()}
 });
 addEventListener('keyup',e=>{if(KMAP[e.code])keys[KMAP[e.code]]=0});
@@ -2010,16 +2025,21 @@ function hud(){
   if(!started)return;act3Tick();
   const e=Math.round(state.energy),bg=BACKGROUNDS.find(b=>b.id===state.bg);
   const t=findTarget();
-  const h=`<div class="nm">${state.name}</div><div class="row"><span class="rk">${RANKS[state.rank]}</span><span>${state.coins}c</span></div>
-  <div class="row"><span>Energy</span><span>${e}/${state.maxE}</span></div><div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>
-  <div class="row" style="font-size:.85em;opacity:.9"><span>Job: ${state.held.length?state.held.map(j=>JOBS[j].titles[tier(j)]).join(', '):'none yet'}</span><span>Rep ${state.rep}</span></div>`;
+  const fh=settings.foldHud,fg=settings.foldGoal;
+  const h=`<button class="fold" data-fold="foldHud" title="${fh?'Show':'Hide'} details (H)">${fh?'+':'–'}</button><div class="nm">${state.name}</div><div class="row"><span class="rk">${RANKS[state.rank]}</span><span>${state.coins}c</span></div>
+  <div class="full"><div class="row"><span>Energy</span><span>${e}/${state.maxE}</span></div><div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>
+  <div class="row" style="font-size:.85em;opacity:.9"><span>Job: ${state.held.length?state.held.map(j=>JOBS[j].titles[tier(j)]).join(', '):'none yet'}</span><span>Rep ${state.rep}</span></div></div>${fh?`<div class="bar"><i style="width:${e/state.maxE*100}%;background:${e<20?'#e5604d':'#8fd16a'}"></i></div>`:''}`;
+  $('hud').classList.toggle('folded',!!fh);$('goal').classList.toggle('folded',!!fg);
   if(h!==hudCache){$('hud').innerHTML=h;hudCache=h}
   $('clock').innerHTML=`<b>${clockStr(state.time)}</b>Day ${state.day} · ${SEASONS[season()]} · ${WEATHER[state.weather].n}${state.event?`<br><span style="color:#ffd45c">${EVENTS[state.event].n}</span>`:''}${state.room>0?` · Room ${state.room}n`:''}${scene?`<br>${scene.name}${scene.home?` · Comfort ${comfort(scene.home)}`:''}`:''}`;
   const rq=rankReq();
   let g=!rq?`<h3>You are a Noble!</h3><div>From straw bed to castle. Generation ${state.generation||1}.</div>`:`<h3>Goal: become a ${rq.to}</h3>`+(state.held.length||state.rank>0?'':`<div class="no" style="color:#ffd45c">Find work: talk to Bram, Mae, Odo, Hew or Greta</div>`)+rq.c.map(c=>`<div class="${c.ok?'ok':'no'}">${c.t}</div>`).join('')+`<div class="no">Then go to ${rq.where}</div>`;
+  if(rq){const n=rq.c.filter(c=>c.ok).length;g=g.replace('</h3>',` <span style="opacity:.8;font-size:.85em">${n}/${rq.c.length}</span></h3><div class="full">`)}else g=g.replace('</h3>','</h3><div class="full">');
+  g=`<button class="fold" data-fold="foldGoal" title="${fg?'Show':'Hide'} goals (H)">${fg?'+':'–'}</button>`+g;
   g+=act3Goal();
-  const ro=(state.requests||[]).filter(r=>!r.done).length;if(ro)g+=`<div style="color:#9fe0ff;margin-top:.2em">Notice board: ${ro} request${ro>1?'s':''} today</div>`;
+  const ro=(state.requests||[]).filter(r=>!r.done).length;if(ro)g+=`<div style="color:#9fe0ff;margin-top:.2em">Notice board: ${ro} request${ro>1?'s':''} today</div>`;g+='</div>';
   if($('goal').dataset.h!==g){$('goal').innerHTML=g;$('goal').dataset.h=g}
+  drawMini();
   const pr=$('prompt');
   let ptxt='';
   if(placing)ptxt=`<kbd>E</kbd> Place ${FURN[placing.id].n.toLowerCase()} · <kbd>Esc</kbd> cancel${canPlace(placing.x,placing.y)?'':' · <span style="color:#e5604d">blocked</span>'}`;
@@ -2134,7 +2154,7 @@ function settingsMenu(back){
     {label:'Back',fn:back}]);
 }
 function controlsHelp(back){
-  dialog('How to play',`Keyboard:\n• Move: WASD or arrow keys\n• Use, talk, work: E, Space or Enter\n• Your book (skills, friends, bag): L or Tab\n• Quest journal: J\n• Pause menu: Esc or P\n• In menus: arrows to pick, Enter to choose, or press the number\n\nController:\n• Move: left stick or d-pad\n• Use / choose: A (Cross)\n• Back / cancel: B (Circle)\n• Book: X (Square) · Journal: Y (Triangle)\n• Pause menu: Start\n\nTips:\n• Sleep before 2 am, or you pass out and lose coins.\n• Chat with people every day and give gifts they love.\n• Your goal panel always shows the next step up in rank, and the purple line shows your story quest.`,[{label:'Back',fn:back}]);
+  dialog('How to play',`Keyboard:\n• Move: WASD or arrow keys\n• Use, talk, work: E, Space or Enter\n• Your book (skills, friends, bag): L or Tab\n• Quest journal: J\n• Map: M (or click the small map)\n• Fold the side panels: H (or their – button)\n• Pause menu: Esc or P\n• In menus: arrows to pick, Enter to choose, or press the number\n\nController:\n• Move: left stick or d-pad\n• Use / choose: A (Cross)\n• Back / cancel: B (Circle)\n• Book: X (Square) · Journal: Y (Triangle)\n• Pause menu: Start\n\nTips:\n• Sleep before 2 am, or you pass out and lose coins.\n• Chat with people every day and give gifts they love.\n• Your goal panel always shows the next step up in rank, and the purple line shows your story quest.`,[{label:'Back',fn:back}]);
 }
 function pauseMenu(){
   if(!started||dlg)return;
@@ -2187,7 +2207,64 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={exitScene,closeDlg,_shot:()=>cv.toDataURL(),_sprite:(look,dir,sc)=>{const c=document.createElement('canvas');c.width=24;c.height=32;const g=c.getContext('2d');drawPerson(g,12,27,dir||0,0,look);return c.toDataURL()},settings,get music(){return music},pauseMenu,settingsMenu,_fish:()=>{fishing={state:'bite'};fishAct()},get ores(){return ores},get ladder(){return ladder},get chest(){return chest},journal,completeQuest,QUESTS,projMenu,craftMenu,give,descend,mineOre,strike,dailyTick,act3Tick,get slimes(){return slimes},get mini(){return mini},miniAct,miniArrow,talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
+// ===================== minimap + big map =====================
+const MAPCOL={[GR]:'#4f8a35',[FLW]:'#5a9440',[PA]:'#c9a66b',[WA]:'#3d78b8',[PL]:'#8a6238',[SA]:'#dcc68a',[TL]:'#6b4a2e'};
+let mapBase=null;
+function mapBaseCanvas(){ // one pixel per tile, drawn once
+  if(mapBase)return mapBase;
+  mapBase=mk(MW,MH,g=>{for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){g.fillStyle=MAPCOL[ground[gi(x,y)]]||'#4f8a35';g.fillRect(x,y,1,1)}
+    for(const t of trees){g.fillStyle='#2c5a26';g.fillRect(t.x,t.y,1,1)}
+    for(const f of fence){g.fillStyle='#8a6a44';g.fillRect(f%MW,Math.floor(f/MW),1,1)}
+    for(const b of buildings){g.fillStyle=b.roof;g.fillRect(b.x,b.y,b.w,b.h)}
+    for(const p of props){g.fillStyle=p.k==='cave'?'#1a1410':p.k==='lamp'?'#f1d27a':'#7a5a3a';g.fillRect(p.x,p.y,p.w||1,1)}});
+  return mapBase;
+}
+function mapWhere(){ // tile the player is at, even indoors
+  if(!scene)return {x:player.x/T,y:player.y/T};
+  let s=scene;for(let i=0;i<4&&s&&!s.out&&s.exitTo;i++)s=SCENES&&SCENES[s.exitTo.scene];
+  return s&&s.out?{x:s.out[0]+.5,y:s.out[1]+.5}:null;
+}
+function mapPeople(){const out=[];for(const n of npcs)out.push({x:n.x+.5,y:n.y+.5,id:n.id,name:n.name});for(const w of walkers)out.push({x:w.x/T,y:w.y/T,id:w.id,name:w.name});return out}
+function drawMap(cv,k,big){
+  const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,cv.width,cv.height);
+  g.drawImage(mapBaseCanvas(),0,0,MW*k,MH*k);
+  if(darkness&&darkness()>.3){g.fillStyle=`rgba(10,14,40,${Math.min(.45,darkness()*.5)})`;g.fillRect(0,0,cv.width,cv.height)}
+  for(const b of buildings){g.strokeStyle='#1b120c';g.lineWidth=Math.max(1,k/6);g.strokeRect(b.x*k,b.y*k,b.w*k,b.h*k);if(b.door){g.fillStyle='#2a1d14';g.fillRect(b.door[0]*k+k*.25,b.door[1]*k+k*.4,k*.5,k*.6)}}
+  const ppl=mapPeople();
+  for(const p of ppl){g.fillStyle=state&&state.hearts&&(state.hearts[p.id]||0)>=8?'#ff8fb0':'#f4ead2';g.beginPath();g.arc(p.x*k,p.y*k,Math.max(1.5,k*.3),0,7);g.fill()}
+  const me=mapWhere();
+  if(big){
+    g.font=`700 ${Math.round(k*.75)}px "Atkinson Hyperlegible",system-ui,sans-serif`;g.lineJoin='round';g.textAlign='center';g.textBaseline='middle';
+    const label=(t,x,y,col,mw)=>{g.lineWidth=k*.28;g.strokeStyle='#000c';g.strokeText(t,x,y,mw);g.fillStyle=col||'#fff4d6';g.fillText(t,x,y,mw)};
+    for(const b of buildings){let n=b.name.replace(/ \(inn\)/,'');if(state&&state.owned&&state.owned.includes(b.id))n+=' ★';label(n,(b.x+b.w/2)*k,(b.y+b.h/2)*k,state&&state.owned&&state.owned.includes(b.id)?'#ffd45c':null,b.w*k-k*.3)}
+    const spot={cave:'Old Mine',sign:'To castle →',board:'Notice board',well:'Well'};
+    for(const p of props)if(spot[p.k]){const x=Math.min((p.x+.5)*k,cv.width-g.measureText(spot[p.k]).width/2-k*.3);label(spot[p.k],x,(p.y-.6)*k,'#bfe6ff')}
+    label('Market',44*k,12*k,'#bfe6ff');label('Pier',29*k,25.2*k,'#bfe6ff');label('Paddock',7*k,11.5*k,'#bfe6ff');
+    g.font=`${Math.round(k*.6)}px "Atkinson Hyperlegible",system-ui,sans-serif`;
+    for(const p of ppl)label(p.name.split(/ the |,/)[0],p.x*k,p.y*k+k*.85,'#f4ead2');
+  }
+  if(me){const r=big?k*.55:k*1.1,t=performance.now()/300;g.fillStyle='#ffd45c';g.strokeStyle='#000';g.lineWidth=big?k*.18:1.5;
+    g.beginPath();g.arc(me.x*k,me.y*k,r*(1+.15*Math.sin(t)),0,7);g.fill();g.stroke();
+    if(big){g.lineWidth=k*.28;g.strokeStyle='#000c';g.font=`700 ${Math.round(k*.8)}px "Atkinson Hyperlegible",system-ui,sans-serif`;g.strokeText(scene?'You (inside)':'You',me.x*k,me.y*k-k*1.1);g.fillStyle='#ffd45c';g.fillText(scene?'You (inside)':'You',me.x*k,me.y*k-k*1.1)}}
+}
+let miniT=0;
+function drawMini(){
+  const m=$('mini'),tag=$('miniTag');if(!m)return;
+  const show=started&&!document.body.classList.contains('touch')&&!settings.hideMini;
+  m.hidden=!show;tag.hidden=!show;if(!show)return;
+  const c=$('clock');const top=c.offsetTop+c.offsetHeight+6;m.style.top=top+'px';tag.style.top=(top+m.offsetHeight+2)+'px';
+  const n=performance.now();if(n-miniT<120)return;miniT=n;drawMap(m,4,false);
+}
+function openMap(){
+  const bm=$('bigmap');if(!bm.hidden){closeMap();return}
+  if(dlg)return;bm.hidden=false;paused=true;for(const k in keys)keys[k]=0;
+  const loop=()=>{if(bm.hidden)return;drawMap($('bigcv'),16,true);requestAnimationFrame(loop)};loop();
+}
+function closeMap(){const bm=$('bigmap');if(bm.hidden)return;bm.hidden=true;if(!dlg)paused=false}
+$('mini').addEventListener('click',openMap);$('bigmap').addEventListener('click',closeMap);
+addEventListener('keydown',e=>{if($('bigmap').hidden)return;if(['Escape','KeyM','Enter','Space','KeyE','KeyP','KeyQ'].includes(e.code))closeMap();e.stopImmediatePropagation();e.preventDefault()},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.fold');if(b){settings[b.dataset.fold]=!settings[b.dataset.fold];saveSettings();hudCache='';$('goal').dataset.h='';hud();e.stopPropagation()}});
+window.__game={exitScene,openMap,closeMap,closeDlg,_shot:()=>cv.toDataURL(),_sprite:(look,dir,sc)=>{const c=document.createElement('canvas');c.width=24;c.height=32;const g=c.getContext('2d');drawPerson(g,12,27,dir||0,0,look);return c.toDataURL()},settings,get music(){return music},pauseMenu,settingsMenu,_fish:()=>{fishing={state:'bite'};fishAct()},get ores(){return ores},get ladder(){return ladder},get chest(){return chest},journal,completeQuest,QUESTS,projMenu,craftMenu,give,descend,mineOre,strike,dailyTick,act3Tick,get slimes(){return slimes},get mini(){return mini},miniAct,miniArrow,talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
 }
 </script>
 </body>
