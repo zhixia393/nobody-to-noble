@@ -1,0 +1,15 @@
+const {chromium}=require('/opt/node-tools/node_modules/playwright');const S=require('/home/user/test/snaps.json');
+(async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});
+const p=await b.newPage({viewport:{width:1920,height:1080}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file:///home/user/nobody-to-noble/index.html');await p.waitForTimeout(500);
+const load=async(k,tweak)=>{const st=JSON.parse(S[k]);await p.evaluate(st=>{localStorage.setItem('nobody-to-noble-save-v1',JSON.stringify({v:1,state:st,horses:[]}))},st);
+ await p.reload();await p.waitForTimeout(600);await p.click('#bCont');await p.waitForTimeout(500);await p.evaluate(()=>{const g=window.__game;if(g.dlg)g.closeDlg();while(g.scene)g.exitScene();if(g.dlg)g.closeDlg()});await p.evaluate(tweak);await p.waitForTimeout(400)};
+const shot=async n=>{await p.waitForTimeout(900);await p.evaluate(()=>{document.getElementById('toasts').innerHTML=''});await p.screenshot({path:`/home/user/assets/out/screenshot_${n}.png`})};
+await load('d4',()=>{const g=window.__game,s=g.state;s.time=9.5*60;s.weather='clear';g.player.x=24*16+8;g.player.y=21*16+12;g.player.dir=3;g.player.carry='crate'});await shot('1_docks');
+await load('d14',()=>{const g=window.__game,s=g.state;s.time=19.4*60;s.weather='clear';g.player.x=45*16+8;g.player.y=14*16+12;g.player.dir=1});await shot('2_market_evening');
+await load('d24',()=>{const g=window.__game,s=g.state;s.mineFloor=7;g.enterScene('cave')});await p.waitForTimeout(300);
+await p.evaluate(()=>{const g=window.__game,sl=g.slimes[0];if(sl){g.player.x=sl.x-34;g.player.y=sl.y+10;g.state.energy=Math.min(g.state.maxE,g.state.energy+20);g.player.dir=3}});await shot('3_mine');
+await load('d30',()=>{const g=window.__game,s=g.state;const h=s.homes.townhouse;h.wall=2;h.floor=1;h.items=[{id:'rug',x:3,y:5},{id:'table',x:3,y:3},{id:'stool',x:2,y:3},{id:'candle',x:4,y:3},{id:'plant',x:1,y:5},{id:'shelf',x:7,y:2},{id:'painting',x:6,y:1},{id:'banner',x:4,y:1}];g.enterScene('townhouse');s.time=20*60});await shot('4_home');
+await load('noble',()=>{const g=window.__game,s=g.state;g.enterScene('castle');g.player.x=9*16+8;g.player.y=5*16+12;g.player.dir=1;s.time=12*60});await shot('5_castle');
+await load('d45',()=>{const g=window.__game,s=g.state;s.time=17*60;s.event=null;s.weather='clear';g.journal()});await shot('6_journal_autumn');
+console.log(errs);await b.close()})();

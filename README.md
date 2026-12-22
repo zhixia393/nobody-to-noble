@@ -80,3 +80,20 @@ Before a Steam release, the Pixelify Sans font (Open Font License) should be bun
 - **Demo:** open `index.html?demo` to play the free demo (the first 14 in-game days, ending with a wishlist message). The save carries over to the full game. For a demo desktop build, set `window.NOBODY_DEMO = true` before the game script.
 - **Store images:** `store/` holds every Steam capsule and library image at the required sizes, plus six 1920x1080 screenshots. They are made from the game's own art with `store/compose.html` (pass `?w=..&h=..&bg=src/...`), so they are a solid placeholder until a pixel artist paints final capsule art.
 - **Desktop app:** tested with Electron 33 on Linux. The game launches, the Steam bridge loads, and saves persist after closing and reopening.
+
+## Version 1.0: full playtest and Windows build
+
+**Scripted playtest.** `tools/playtest/bot.js` plays the real game loop from Peasant to Noble (real update steps, real menus, walking time from path lengths, human-like mini-game timing). `mkbot.py` makes a test copy and `runbot.js <guild> <days>` runs it. Measured bot time to Noble, December 2026:
+
+| Path | Freeman | Guildsman | Burgher | Knight | Lord | Noble |
+|---|---|---|---|---|---|---|
+| Craft (forge) | 0.8 h | 1.0 h | 1.3 h | 2.6 h | 3.7 h | **7.5 h** (day 78) |
+| Adventure (mine) | 0.8 h | 0.9 h | 1.2 h | 2.1 h | 3.3 h | **4.7 h** (day 75) |
+
+The bot never wastes a step and skips the story, side quests, decorating and fishing, so a person should take roughly 1.5 to 2.5 times longer. That is an estimate, not a measurement. Fun and clarity can only be judged by real players.
+
+**Balance changes from the playtest:** inn food is limited per day (2 bread, 1 stew), forge and copying pay less, reputation from chores is a chance instead of every time, a gentler XP curve, estates cost 300 / 1,000 / 5,000 / 15,000, Lord needs Master in your guild plus one village work, Noble needs the castle, 5 close friends, 350 rep and 3 village works, the mine cart can return you to your deepest floor, and Brannoc sells ore so non-miners can fund village works. Freeman now counts every skill, not only the first three.
+
+**Windows build.** `node tools/build-windows.mjs electron-v33-win32-x64.zip out/` makes a ready-to-run folder and zip (no installer, no Wine). It renames the exe, sets the icon from `desktop/icon.ico`, and writes version details. Unzipped size is about 270 MB; memory use while playing is about 400 MB (measured on Linux Electron). The build is not code-signed, so Windows SmartScreen shows a warning the first time (More info, then Run anyway). Steam builds avoid most of this.
+
+**Store screenshots** are taken from the bot's real saves by `tools/playtest/store-screenshots.js`.

@@ -13,7 +13,7 @@ global.steamClient = steam;
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 720, minWidth: 640, minHeight: 360,
-    backgroundColor: '#120c08', title: 'Nobody to Noble', autoHideMenuBar: true,
+    backgroundColor: '#120c08', title: 'Nobody to Noble', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
     webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true}
   });
   win.loadFile(path.join(__dirname, '..', 'index.html'));
