@@ -33,7 +33,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 .fold{pointer-events:auto;cursor:pointer;float:right;margin:-.15em -.2em 0 .5em;width:1.5em;height:1.5em;line-height:1.3em;text-align:center;border:.1em solid var(--edge);border-radius:.25em;background:#0006;color:var(--gold);font:700 .9em/1.3em system-ui,sans-serif;padding:0}
 .fold:hover{background:#fff2}
 #hud.folded .full,#goal.folded .full{display:none}#hud.folded{min-width:0}#goal.folded h3{white-space:nowrap;margin:0;display:inline-block}
-#mini{position:absolute;right:.6em;top:6em;width:12.8em;height:6em;image-rendering:pixelated;border:.15em solid var(--edge);border-radius:.3em;box-shadow:0 .2em .5em #0008;cursor:pointer;background:#1a120c}
+#mini{position:absolute;right:.6em;top:6em;width:10em;height:7em;border:.15em solid var(--edge);border-radius:.3em;box-shadow:0 .2em .5em #0008;cursor:pointer;background:#1a120c}
 #mini:hover{outline:.15em solid #fff6}
 #miniTag{position:absolute;right:.6em;font-size:.7em;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000}
 #bigmap{position:absolute;inset:0;background:#0b0806e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;z-index:40}
@@ -2039,7 +2039,7 @@ function hud(){
   g+=act3Goal();
   const ro=(state.requests||[]).filter(r=>!r.done).length;if(ro)g+=`<div style="color:#9fe0ff;margin-top:.2em">Notice board: ${ro} request${ro>1?'s':''} today</div>`;g+='</div>';
   if($('goal').dataset.h!==g){$('goal').innerHTML=g;$('goal').dataset.h=g}
-  drawMini();
+  drawMinimap();
   const pr=$('prompt');
   let ptxt='';
   if(placing)ptxt=`<kbd>E</kbd> Place ${FURN[placing.id].n.toLowerCase()} · <kbd>Esc</kbd> cancel${canPlace(placing.x,placing.y)?'':' · <span style="color:#e5604d">blocked</span>'}`;
@@ -2248,12 +2248,43 @@ function drawMap(cv,k,big){
     if(big){g.lineWidth=k*.28;g.strokeStyle='#000c';g.font=`700 ${Math.round(k*.8)}px "Atkinson Hyperlegible",system-ui,sans-serif`;g.strokeText(scene?'You (inside)':'You',me.x*k,me.y*k-k*1.1);g.fillStyle='#ffd45c';g.fillText(scene?'You (inside)':'You',me.x*k,me.y*k-k*1.1)}}
 }
 let miniT=0;
-function drawMini(){
+const MINI_TILES=19; // tiles across the minimap; it follows the player
+function drawMinimap(){
   const m=$('mini'),tag=$('miniTag');if(!m)return;
   const show=started&&!document.body.classList.contains('touch')&&!settings.hideMini;
   m.hidden=!show;tag.hidden=!show;if(!show)return;
   const c=$('clock');const top=c.offsetTop+c.offsetHeight+6;m.style.top=top+'px';tag.style.top=(top+m.offsetHeight+2)+'px';
-  const n=performance.now();if(n-miniT<120)return;miniT=n;drawMap(m,4,false);
+  const n=performance.now();if(n-miniT<80)return;miniT=n;
+  // match the canvas to real screen pixels so nothing gets blurred or stretched
+  const r=m.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  const k=Math.max(4,Math.round(r.width*dpr/MINI_TILES)); // whole screen pixels per tile
+  const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
+  if(m.width!==W||m.height!==H){m.width=W;m.height=H}
+  const g=m.getContext('2d');g.imageSmoothingEnabled=false;
+  const me=mapWhere()||{x:MW/2,y:MH/2};
+  const vw=W/k,vh=H/k;
+  const ox=Math.round(clamp(me.x-vw/2,0,MW-vw)*k),oy=Math.round(clamp(me.y-vh/2,0,MH-vh)*k);
+  g.fillStyle='#1a120c';g.fillRect(0,0,W,H);
+  g.save();g.translate(-ox,-oy);
+  g.drawImage(mapBaseCanvas(),0,0,MW*k,MH*k);
+  const line=Math.max(1,Math.round(k/5));
+  for(const b of buildings){
+    g.fillStyle='#1b120c';g.fillRect(b.x*k,b.y*k,b.w*k,line);g.fillRect(b.x*k,(b.y+b.h)*k-line,b.w*k,line);g.fillRect(b.x*k,b.y*k,line,b.h*k);g.fillRect((b.x+b.w)*k-line,b.y*k,line,b.h*k);
+    g.fillStyle=shade(b.roof,.25);g.fillRect(b.x*k+line,b.y*k+line,b.w*k-2*line,line); // roof highlight
+    if(b.door){g.fillStyle='#f1d27a';g.fillRect(b.door[0]*k+Math.round(k*.2),(b.door[1]+1)*k-Math.round(k*.6),Math.round(k*.6),Math.round(k*.6))}
+  }
+  const dot=Math.max(4,Math.round(k*.75));
+  for(const p of mapPeople()){const x=Math.round(p.x*k-dot/2),y=Math.round(p.y*k-dot/2);
+    g.fillStyle='#000';g.fillRect(x-1,y-1,dot+2,dot+2);g.fillStyle=state.hearts&&(state.hearts[p.id]||0)>=8?'#ff8fb0':'#f4ead2';g.fillRect(x,y,dot,dot)}
+  // you: a gold arrow pointing the way you face
+  const cx=me.x*k,cy=me.y*k,s=k*.95,d=scene?1:player.dir,ang=[Math.PI/2,-Math.PI/2,Math.PI,0][d]??Math.PI/2;
+  g.translate(cx,cy);g.rotate(ang);g.beginPath();g.moveTo(s,0);g.lineTo(-s*.7,-s*.75);g.lineTo(-s*.35,0);g.lineTo(-s*.7,s*.75);g.closePath();
+  g.lineJoin='round';g.lineWidth=Math.max(2,k*.25);g.strokeStyle='#000';g.stroke();g.fillStyle='#ffd45c';g.fill();
+  g.restore();
+  if(darkness&&darkness()>.3){g.fillStyle=`rgba(10,14,40,${Math.min(.35,darkness()*.4)})`;g.fillRect(0,0,W,H)}
+  // name of the place you're in or next to
+  const here=scene?scene.name:(buildings.find(b=>me.x>=b.x-1&&me.x<=b.x+b.w+1&&me.y>=b.y-1&&me.y<=b.y+b.h+2)||{}).name;
+  tag.textContent=(here?here.replace(/ \(inn\)/,'')+' · ':'')+'M: big map';
 }
 function openMap(){
   const bm=$('bigmap');if(!bm.hidden){closeMap();return}
@@ -2264,7 +2295,7 @@ function closeMap(){const bm=$('bigmap');if(bm.hidden)return;bm.hidden=true;if(!
 $('mini').addEventListener('click',openMap);$('bigmap').addEventListener('click',closeMap);
 addEventListener('keydown',e=>{if($('bigmap').hidden)return;if(['Escape','KeyM','Enter','Space','KeyE','KeyP','KeyQ'].includes(e.code))closeMap();e.stopImmediatePropagation();e.preventDefault()},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.fold');if(b){settings[b.dataset.fold]=!settings[b.dataset.fold];saveSettings();hudCache='';$('goal').dataset.h='';hud();e.stopPropagation()}});
-window.__game={exitScene,openMap,closeMap,closeDlg,_shot:()=>cv.toDataURL(),_sprite:(look,dir,sc)=>{const c=document.createElement('canvas');c.width=24;c.height=32;const g=c.getContext('2d');drawPerson(g,12,27,dir||0,0,look);return c.toDataURL()},settings,get music(){return music},pauseMenu,settingsMenu,_fish:()=>{fishing={state:'bite'};fishAct()},get ores(){return ores},get ladder(){return ladder},get chest(){return chest},journal,completeQuest,QUESTS,projMenu,craftMenu,give,descend,mineOre,strike,dailyTick,act3Tick,get slimes(){return slimes},get mini(){return mini},miniAct,miniArrow,talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
+window.__game={exitScene,openMap,closeMap,forgeStart,closeDlg,_shot:()=>cv.toDataURL(),_sprite:(look,dir,sc)=>{const c=document.createElement('canvas');c.width=24;c.height=32;const g=c.getContext('2d');drawPerson(g,12,27,dir||0,0,look);return c.toDataURL()},settings,get music(){return music},pauseMenu,settingsMenu,_fish:()=>{fishing={state:'bite'};fishAct()},get ores(){return ores},get ladder(){return ladder},get chest(){return chest},journal,completeQuest,QUESTS,projMenu,craftMenu,give,descend,mineOre,strike,dailyTick,act3Tick,get slimes(){return slimes},get mini(){return mini},miniAct,miniArrow,talk,enterScene,get scene(){return scene},get placing(){return placing},startPlacing,comfort,get state(){return state},player,horses,get muck(){return muck},sleep,act,findTarget:()=>findTarget(),get dlg(){return dlg},choose,get fishing(){return fishing}};
 }
 </script>
 </body>
